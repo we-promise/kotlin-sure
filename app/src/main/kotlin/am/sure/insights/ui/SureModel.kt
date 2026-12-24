@@ -157,6 +157,8 @@ class SureModel(
         setupJob?.cancel()
         busy = false
         problem = null
+        lastCheck = null
+        lastSignIn = null
         addressText = raw
     }
 
@@ -224,6 +226,7 @@ class SureModel(
     }
 
     fun demo() = attempt {
+        lastCheck = null
         install(reportConnection(clock, ConnectionAction.Password, true, false, ::recorded) { io { connection.demo() } })
     }
 
