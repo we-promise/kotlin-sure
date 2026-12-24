@@ -66,6 +66,10 @@ class SureModel(
     val selfHosted get() = connection.selfHostedAvailable
     val today: LocalDate get() = LocalDate.now(clock)
 
+    var importTotal by mutableStateOf<Int?>(null)
+        private set
+    val acknowledging = mutableStateMapOf<String, Boolean>()
+    val acknowledgmentErrors = mutableStateMapOf<String, Problem>()
     val accounts = Resource<List<Account>>()
     val balances = Resource<BalanceSheet>()
     val recent = Resource<List<Transaction>>()
@@ -89,6 +93,7 @@ class SureModel(
     private var preferenceJob: Job? = null
     private var monthJob: Job? = null
     private var comparisonJob: Job? = null
+    private val insightJobs = mutableMapOf<String, Job>()
 
     init { restore() }
 
@@ -168,7 +173,8 @@ class SureModel(
         when (val result = io { connection.provider(address, provider, browser) }) {
             is ProviderResult.Connected -> install(result.client)
             is ProviderResult.Link -> {
-                go(Step.Link)
+                step = Step.Link
+                password = ""
                 link = result.account
                 email = result.account.email.orEmpty()
             }
@@ -188,7 +194,13 @@ class SureModel(
         financeJob?.cancel()
         monthJob?.cancel()
         comparisonJob?.cancel()
+        histories.values.forEach { it.clear() }
         histories.clear()
+        insightJobs.values.toList().forEach { it.cancel() }
+        insightJobs.clear()
+        acknowledging.clear()
+        acknowledgmentErrors.clear()
+        importTotal = null
         filters.clear()
         resources.forEach { it.clear() }
         month = YearMonth.now(clock)
@@ -219,8 +231,14 @@ class SureModel(
         comparisonJob?.cancel()
         refreshId++
         val day = today
+        val importing = step == Step.Import || step == Step.Ready
+        if (importing) step = Step.Import
         financeJob = viewModelScope.launch {
             supervisorScope {
+                launch { api.transactions.forgetCategories() }
+                if (importing) launch {
+                    importTotal = try { io { api.transactions.count() } } catch (_: Failure) { null }
+                }
                 launch { accounts.fetch { api.accounts() } }
                 launch { balances.fetch { api.balanceSheet() } }
                 launch { recent.fetch { api.transactions.history(History.recent(clock)) } }
@@ -238,7 +256,30 @@ class SureModel(
                 }
             }
             if (step == Step.Import && client === api) {
-                step = if (api.server.isDemo && accounts.value != null) Step.Connected else Step.Ready
+                step = if (api.server.isDemo && !importFailed) Step.Connected else Step.Ready
+            }
+        }
+    }
+
+    val importFailed get() = listOf(accounts, activity, budget).any { it.failure != null }
+
+    fun acknowledge(insight: Insight) {
+        val api = client ?: return
+        val id = insight.id
+        if (acknowledging[id] == true) return
+        acknowledgmentErrors.remove(id)
+        acknowledging[id] = true
+        insightJobs[id] = viewModelScope.launch {
+            try {
+                io { api.acknowledge(id) }
+                if (client === api) insights.modify { rows -> rows.filterNot { it.id == id } }
+            } catch (failure: Failure) {
+                if (client === api) acknowledgmentErrors[id] = failure.problem
+            } finally {
+                if (client === api) {
+                    acknowledging.remove(id)
+                    insightJobs.remove(id)
+                }
             }
         }
     }
@@ -320,12 +361,17 @@ class SureModel(
         resetFinancialState()
         client = null
         privacy = false
-        step = Step.Welcome
-        io {
+        email = ""
+        password = ""
+        link = null
+        providers = emptyList()
+        server = null
+        step = Step.Launch
+        withContext(NonCancellable + Dispatchers.IO) {
             try { connection.logout() } finally {
-                localChats.clear()
-                storage.replace("hideAmounts", null)
+                try { localChats.clear() } finally { storage.replace("hideAmounts", null) }
             }
         }
+        step = Step.Welcome
     }
 }

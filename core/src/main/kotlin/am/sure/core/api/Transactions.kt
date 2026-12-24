@@ -3,6 +3,8 @@ package am.sure.core.api
 import am.sure.core.domain.*
 import am.sure.core.session.Authorized
 import am.sure.core.session.Read
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -16,6 +18,17 @@ data class TransactionEdit(
 )
 
 class Transactions internal constructor(private val auth: Authorized) {
+    private val catalogLock = Mutex()
+    private var catalog: List<Label>? = null
+
+    suspend fun count(): Int {
+        val query = listOf("page" to "1", "per_page" to "1")
+        val result = decode<TransactionPage>(auth.request("transactions", query = query))
+        result.pagination.check(1, result.transactions.size, null)
+        result.transactions.forEach { it.record() }
+        return result.pagination.total_count
+    }
+
     suspend fun history(filter: History = History()): Read<List<Transaction>> {
         val parameters = filter.query()
         return auth.downloads.read("transactions/" + auth.server.url("transactions", parameters).encodedQuery.orEmpty()) {
@@ -30,10 +43,16 @@ class Transactions internal constructor(private val auth: Authorized) {
         }
     }
 
-    suspend fun categories(): List<Label> = pages<LabelDTO>(id = { it.id }) { page ->
-        val result = decode<CategoryPage>(auth.request("categories", query = pageQuery(page)))
-        result.categories to result.pagination
-    }.map { it.record() }
+    /** At most one catalog load per session at a time, including concurrent detail and list menus. */
+    suspend fun categories(): List<Label> = catalogLock.withLock {
+        auth.downloads.current()
+        catalog ?: pages<LabelDTO>(id = { it.id }) { page ->
+            val result = decode<CategoryPage>(auth.request("categories", query = pageQuery(page)))
+            result.categories to result.pagination
+        }.map { it.record() }.sortedBy { it.name.lowercase() }.also { catalog = it }
+    }
+
+    suspend fun forgetCategories() = catalogLock.withLock { catalog = null }
 
     suspend fun tags() = labels("tags")
     suspend fun merchants() = labels("merchants")
@@ -46,7 +65,13 @@ class Transactions internal constructor(private val auth: Authorized) {
     suspend fun addCategory(name: String): Label {
         validInput(name.isNotBlank())
         val payload = wire.encodeToString(CategoryBody(Named(name.trim())))
-        return decode<LabelDTO>(auth.request("categories", Method.POST, body = payload, expected = setOf(201))).record()
+        val created = decode<LabelDTO>(auth.request("categories", Method.POST, body = payload, expected = setOf(201))).record()
+        catalogLock.withLock {
+            catalog = catalog?.let { existing ->
+                (existing.filterNot { it.id == created.id } + created).sortedBy { it.name.lowercase() }
+            }
+        }
+        return created
     }
 
     suspend fun saveTag(name: String, id: String? = null): Label {

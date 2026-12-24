@@ -54,7 +54,12 @@ class Bills internal constructor(private val auth: Authorized) {
     }
 }
 
-private fun safeLink(raw: String) = raw.toHttpUrlOrNull()?.takeIf { it.username.isBlank() && it.password.isBlank() }?.toString()
+private fun safeLink(raw: String): String? {
+    val value = raw.trim()
+    if (value.isBlank() || value.any { it.isISOControl() || it.isWhitespace() || it == '\\' }) return null
+    val address = if ("://" in value) value else "https://$value"
+    return address.toHttpUrlOrNull()?.takeIf { it.username.isBlank() && it.password.isBlank() }?.toString()
+}
 
 @Serializable private class BillBody(val recurring_transaction: BillFields)
 @Serializable private class BillFields(

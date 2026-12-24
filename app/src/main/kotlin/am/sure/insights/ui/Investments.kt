@@ -23,7 +23,7 @@ fun InvestmentsPage(model: SureModel, client: SureClient, account: Account? = nu
     var selected by remember { mutableStateOf<Trade?>(null) }
     var held by remember(client, model.refreshId) { mutableStateOf(emptySet<String>()) }
     val eligible = model.accounts.value.orEmpty().filter {
-        it.kind.equals("investment", true) || it.id in held
+        AccountGroup.of(it) == AccountGroup.Investments || it.id in held
     }.filter { account == null || it.id == account.id }.sortedBy { it.name }
     val today = model.today
     val service = client.investments

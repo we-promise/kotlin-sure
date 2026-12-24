@@ -42,11 +42,13 @@ fun PriceRow(title: String, detail: String?, price: String, icon: Int? = null, t
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (icon != null) Tile(icon, round = true)
+        val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.45f
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (!detail.isNullOrBlank()) Caption(detail)
+            if (stacked) Text(price, Modifier.amountPrivacy(), style = MaterialTheme.typography.labelLarge, color = tint)
         }
-        Text(price, Modifier.weight(.85f).amountPrivacy(), style = MaterialTheme.typography.labelLarge,
+        if (!stacked) Text(price, Modifier.weight(.85f).amountPrivacy(), style = MaterialTheme.typography.labelLarge,
             color = tint, textAlign = TextAlign.End)
     }
 }

@@ -41,7 +41,7 @@ fun Home(model: SureModel, client: SureClient) {
                     Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Latest(model, client)
                         Summary(model)
-                        Insights(model, client)
+                        Insights(model)
                     }
                 }
                 FlowCard(model)
@@ -51,7 +51,7 @@ fun Home(model: SureModel, client: SureClient) {
                 Summary(model)
                 FlowCard(model)
                 Latest(model, client)
-                Insights(model, client)
+                Insights(model)
             }
         }
     }
@@ -197,13 +197,15 @@ fun PrivateText(value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Insights(model: SureModel, client: SureClient) {
+private fun Insights(model: SureModel) {
     if (model.insights.failure == Problem.Preview && model.insights.data == null) {
         Panel { Heading("Insights"); Caption(Problem.Preview.wording()) }
         return
     }
-    model.insights.Show(model::refresh) { insights ->
+    model.insights.Show(model::refresh) { feed ->
+        val insights = feed.filterNot { model.acknowledging[it.id] == true }
         var page by remember { mutableIntStateOf(0) }
+        LaunchedEffect(insights) { page = page.coerceAtMost(insights.lastIndex.coerceAtLeast(0)) }
         val visible = if (LocalWide.current) insights.drop(page.coerceAtMost((insights.size - 1).coerceAtLeast(0))).take(1)
             else insights
         Panel {
@@ -215,20 +217,12 @@ private fun Insights(model: SureModel, client: SureClient) {
                     Action("Next insight", Icons.AutoMirrored.Filled.KeyboardArrowRight, page < insights.lastIndex) { page++ }
                 }
             }
-            if (insights.isEmpty()) Caption("No insights right now.")
+            if (insights.isEmpty() && model.acknowledging.isEmpty()) Caption("No insights right now.")
+            if (model.acknowledging.isNotEmpty()) Loading(1, "Dismissing insight")
             visible.forEachIndexed { index, insight ->
                 key(insight.id) {
                     if (index > 0) RuleLine(0)
-                    val action = rememberAction()
-                    ProvideTextStyle(MaterialTheme.typography.titleMedium) { PrivateText(insight.title) }
-                    CompositionLocalProvider(LocalContentColor provides Ink.muted) { PrivateText(insight.body) }
-                    TextButton(enabled = !action.busy, onClick = {
-                        action.submit({ client.acknowledge(insight.id) }) {
-                            model.insights.modify { rows -> rows.filterNot { it.id == insight.id } }
-                            page = page.coerceAtMost((insights.size - 2).coerceAtLeast(0))
-                        }
-                    }) { Text("Dismiss") }
-                    action.Feedback()
+                    InsightRow(insight, model.acknowledgmentErrors[insight.id]) { model.acknowledge(insight) }
                 }
             }
         }

@@ -180,7 +180,7 @@ private fun ColumnScope.Credentials(model: SureModel) {
 @Composable
 private fun ColumnScope.ImportProgress(model: SureModel) {
     val ready = model.step == Step.Ready
-    val failed = model.resources.any { it.failure != null }
+    val failed = model.importFailed
     Spacer(Modifier.weight(1f))
     if (ready && !failed) {
         Icon(Icons.Default.Check, null, Modifier.size(54.dp).background(Ink.accent, CircleShape).padding(10.dp),
@@ -190,7 +190,11 @@ private fun ColumnScope.ImportProgress(model: SureModel) {
     Panel {
         fun count(size: Int?, error: Problem?) = size?.toString() ?: if (error != null) "Unavailable" else "Loading"
         Fact("Accounts", count(model.accounts.value?.size, model.accounts.failure))
-        Fact("Transactions · 31 days", count(model.activity.value?.size, model.activity.failure))
+        Fact("Transactions", model.importTotal?.toString() ?: when {
+            model.activity.failure != null -> "Unavailable"
+            ready -> "Connected"
+            else -> "Loading"
+        })
         Fact("Budget categories", count(if (model.budget.data == null) null else model.budget.value?.categories?.size ?: 0,
             model.budget.failure))
     }

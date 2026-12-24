@@ -67,6 +67,12 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
             path == "accounts" -> json(fixture("accounts-page-$page"))
             path == "balance_sheet" -> json(fixture("balance-sheet-success").replace("0.98765432109e9", "48210.37")
                 .replace("0.10000000001e10", "62500").replace("0.1234567901e8", "14289.63"))
+            path == "transactions" && spec.url.queryParameter("per_page") == "1" -> {
+                val data = JSONObject(fixture("transactions-page-1"))
+                data.getJSONArray("transactions").remove(1)
+                data.getJSONObject("pagination").put("per_page", 1).put("total_pages", 3)
+                json(data.toString())
+            }
             path == "transactions" -> {
                 val data = JSONObject(fixture("transactions-page-$page"))
                 if (page == "1") savedName?.let { data.getJSONArray("transactions").getJSONObject(0).put("name", it) }

@@ -5,6 +5,11 @@ import am.sure.core.domain.Money
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -155,8 +160,40 @@ fun FlowDiagram(graph: CashFlow.Graph, expanded: Boolean = false) {
         }
     }
     val names = nodes.map { it.name + " " + it.value.show() }
-    val space = if (expanded) 246.dp else 160.dp
-    Canvas(Modifier.fillMaxWidth().height(space).semantics { contentDescription = names.joinToString(". ") }) {
+    val space = if (expanded) 330.dp else 160.dp
+    var zoom by remember(graph) { mutableFloatStateOf(1f) }
+    var offset by remember(graph) { mutableStateOf(Offset.Zero) }
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    fun move(factor: Float, pan: Offset) {
+        val scale = (zoom * factor).coerceIn(1f, 5f)
+        val bounds = Offset(area.width * (scale - 1) / 2, area.height * (scale - 1) / 2)
+        val proposed = offset * (scale / zoom) + pan
+        offset = Offset(proposed.x.coerceIn(-bounds.x, bounds.x), proposed.y.coerceIn(-bounds.y, bounds.y))
+        zoom = scale
+    }
+    val gestures = rememberTransformableState { factor, pan, _ -> move(factor, pan) }
+    if (expanded) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ zoom = 1f; offset = Offset.Zero }, enabled = zoom > 1f) { Text("Fit to screen") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ move(.75f, Offset.Zero) }, enabled = zoom > 1f) {
+                    Text("−", Modifier.semantics { contentDescription = "Zoom out" }, style = MaterialTheme.typography.titleLarge)
+                }
+                Caption("${(zoom * 100).roundToInt()}%")
+                IconButton({ move(1.5f, Offset.Zero) }, enabled = zoom < 5f) {
+                    Text("+", Modifier.semantics { contentDescription = "Zoom in" }, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+    }
+    val frame = if (expanded) Modifier.clipToBounds().onSizeChanged { area = it; move(1f, Offset.Zero) }
+        .transformable(gestures, canPan = { zoom > 1f }) else Modifier
+    Canvas(Modifier.fillMaxWidth().height(space).then(frame).graphicsLayer {
+        scaleX = zoom
+        scaleY = zoom
+        translationX = offset.x
+        translationY = offset.y
+    }.semantics { contentDescription = names.joinToString(". ") }) {
         val thickness = 9.dp.toPx()
         fun x(i: Int) = (size.width - thickness) * bands[i].column / end
         val incoming = FloatArray(nodes.size)

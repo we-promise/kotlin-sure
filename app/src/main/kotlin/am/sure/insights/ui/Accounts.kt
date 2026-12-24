@@ -25,13 +25,21 @@ fun AccountsPage(model: SureModel, client: SureClient) {
             var banks by remember(client, model.refreshId) { mutableStateOf(emptyList<Bank>()) }
             model.accounts.Show(model::refresh) { accounts ->
                 if (accounts.isEmpty()) Caption("No accounts yet.")
-                for ((type, group) in accounts.groupBy { it.kind?.prose() ?: "Other" }) {
-                    Heading(type)
+                for ((type, group) in accounts.groupBy(AccountGroup::of).toSortedMap()) {
+                    val subtotal = AccountGroup.subtotal(group)
+                    TitledActions(title = { Heading(if (type == AccountGroup.Credit) "Credit cards" else type.name) }) {
+                        subtotal?.let { Text(it.show(), Modifier.amountPrivacy(), style = MaterialTheme.typography.titleMedium) }
+                    }
                     Records(group, "", 68) { account ->
                         val sync = Bank.lastSync(account.id, banks)?.shortTime()
                         val caption = listOfNotNull(account.institution, sync).joinToString(" · ")
                         PriceRow(account.name, caption, account.shownBalance.show(),
-                            if (account.liability) R.drawable.icon_card else R.drawable.icon_bank) {
+                            when (type) {
+                                AccountGroup.Cash -> R.drawable.icon_bank
+                                AccountGroup.Credit -> R.drawable.icon_card
+                                AccountGroup.Investments -> R.drawable.icon_invest
+                                AccountGroup.Property -> R.drawable.tab_home
+                            }) {
                             model.showHistory(account)
                         }
                     }

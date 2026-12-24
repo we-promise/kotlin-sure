@@ -45,6 +45,10 @@ private fun denominator(code: String): Int = when (code) {
 data class Money(@Serializable(with = DecimalCodec::class) val amount: BigDecimal, val currency: String) {
     init { requireData(currency in supported) }
 
+    // Decimal scale reflects the wire format, not whether two monetary amounts are equal.
+    override fun equals(other: Any?) = other is Money && currency == other.currency && amount.compareTo(other.amount) == 0
+    override fun hashCode(): Int = 31 * currency.hashCode() + amount.stripTrailingZeros().hashCode()
+
     val digits: Int get() = when (val units = denominator(currency)) {
         5 -> 1
         else -> units.toString().length - 1
