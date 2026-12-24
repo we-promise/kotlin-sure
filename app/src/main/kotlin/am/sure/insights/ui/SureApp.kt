@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 
 @Composable
 fun SureApp(model: SureModel) {
+    ReportScreen(model)
     val window = LocalActivity.current?.window
     val view = LocalView.current
     val light = !LocalDark.current && model.step != Step.Welcome

@@ -41,8 +41,11 @@ fun Setup(model: SureModel) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
                     .padding(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (step !in listOf(Step.Launch, Step.Import, Step.Ready)) {
-                        IconButton(onClick = model::backSetup, modifier = Modifier.background(Ink.card, CircleShape)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            IconButton(onClick = model::backSetup, modifier = Modifier.background(Ink.card, CircleShape)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                            }
+                            SetupPrivacy(model.reporting)
                         }
                     } else Spacer(Modifier.height(36.dp))
                     when (step) {

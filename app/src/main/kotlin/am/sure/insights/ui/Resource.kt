@@ -17,6 +17,15 @@ class Resource<T> {
     var failure by mutableStateOf<Problem?>(null)
         private set
     private var generation = 0
+    private var reported = -1
+
+    /** An error shown on two different surfaces still represents a single failed request. */
+    fun visibleFailure(): Problem? {
+        val error = failure ?: return null
+        if (data != null || loading || generation == reported) return null
+        reported = generation
+        return error
+    }
     var preview by mutableStateOf(false)
         private set
 

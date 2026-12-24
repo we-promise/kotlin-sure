@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 SureModel(
                     services.connection, services.localChats, services.browser, services.vault,
-                    services.clock, services.documents, services.icons, services.watch,
+                    services.clock, services.documents, services.icons, services.watch, services.reporting,
                 )
             }
         }

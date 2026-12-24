@@ -13,6 +13,7 @@ import java.time.Clock
 class SureApplication : Application() {
     val clock: Clock = Clock.systemDefaultZone()
     val vault by lazy { AndroidVault(this) }
+    val reporting by lazy { am.sure.insights.platform.deviceReporting(vault) }
     val icons by lazy { am.sure.insights.platform.AndroidLauncherIcons(this) }
     val documents by lazy { am.sure.insights.platform.AndroidDocuments(contentResolver) }
     val browser by lazy { AndroidBrowser(this) }

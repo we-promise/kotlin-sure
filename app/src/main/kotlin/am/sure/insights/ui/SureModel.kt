@@ -3,6 +3,7 @@ package am.sure.insights.ui
 import am.sure.core.api.*
 import am.sure.core.domain.*
 import am.sure.core.session.*
+import am.sure.core.reporting.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -38,6 +39,7 @@ class SureModel(
     val documents: am.sure.insights.platform.DocumentAccess,
     val icons: am.sure.insights.platform.LauncherIcons,
     private val watch: WatchSharing,
+    val reporting: Reporting = Reporting(storage),
 ) : ViewModel() {
     var step by mutableStateOf(Step.Launch)
         private set
@@ -112,7 +114,10 @@ class SureModel(
     private var comparisonJob: Job? = null
     private val insightJobs = mutableMapOf<String, Job>()
 
-    init { restore() }
+    init {
+        reporting.start()
+        restore()
+    }
 
     fun restore() = attempt {
         val current = io { connection.restore() }
@@ -163,6 +168,7 @@ class SureModel(
     }
 
     private fun recorded(report: ConnectionReport) {
+        reporting.connection(report)
         if (report.action == ConnectionAction.Check) lastCheck = report else lastSignIn = report
     }
 
@@ -326,7 +332,12 @@ class SureModel(
                 launch { balances.fetch { api.balanceSheet() } }
                 launch { recent.fetch { api.transactions.window(History.recent(clock)) } }
                 launch { activity.fetch { api.transactions.window(History(day.minusDays(30), day)) } }
-                launch { budget.fetch { api.budget() } }
+                launch {
+                    budget.fetch { api.budget() }
+                    if (client === api) (budget.failure ?: budget.data?.fallback)?.let {
+                        reporting.record(DiagnosticRecord.budget(it, budget.data != null))
+                    }
+                }
                 launch {
                     insights.fetch { api.insights() }
                     if (client === api && insights.failure == null) publishInsights()
@@ -522,7 +533,11 @@ class SureModel(
         server = null
         step = Step.Launch
         withContext(NonCancellable + Dispatchers.IO) {
-            try { connection.logout() } finally {
+            try { connection.logout() } catch (error: Failure) {
+                reporting.record(DiagnosticRecord.cleanupFailed)
+                throw error
+            } finally {
+                reporting.loggedOut()
                 try {
                     try { storage.replace("setupPath", null) } finally { storage.replace("hideAmounts", null) }
                 } finally {

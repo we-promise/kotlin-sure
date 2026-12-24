@@ -3,6 +3,7 @@ package am.sure.insights.ui
 import am.sure.core.api.SureClient
 import am.sure.core.domain.*
 import am.sure.insights.R
+import am.sure.core.reporting.HistoryScope
 import am.sure.insights.design.*
 import am.sure.insights.platform.MerchantImages
 import androidx.compose.foundation.*
@@ -32,6 +33,11 @@ val LocalImages = staticCompositionLocalOf<MerchantImages?> { null }
 fun ActivityList(model: SureModel, client: SureClient, history: Screen.HistoryList? = null, picked: Transaction? = null) {
     val account = history?.account
     val resource = if (history == null) model.activity else model.history(account)
+    ReportHistoryFailure(model, resource, when {
+        account != null -> HistoryScope.Account
+        history != null -> HistoryScope.Recent
+        else -> HistoryScope.Activity
+    })
     val title = when {
         account != null -> account.name
         history != null -> "Recent activity"

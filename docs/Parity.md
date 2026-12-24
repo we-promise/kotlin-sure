@@ -22,7 +22,7 @@ Screens below are from Android emulators using fictional records.
 | Bills | Payment matching, manual creation, suggestions, tracking, edits, stop and delete | Monthly payment matching uses Sure transactions. |
 | Investments | Holdings by account, trades over the last year, security facts, 90-day prices, buy and sell entry and changes | Server price and value strings stay opaque. |
 | Other data | Rules and runs, sync status, tags, transfers and rejected transfers, CSV imports, archive restore, export request and download | File and sync-history bounds are described in [Architecture](Architecture.md). |
-| Settings | Server and sign-in replacement, account actions, turn on AI, delete account, amount privacy, eight launcher icons, development information, version and logout | No production subscription or diagnostics SDK configuration. |
+| Settings | Server and sign-in replacement, account actions, turn on AI, delete account, amount privacy, eight launcher icons, development information, optional privacy controls, version and logout | No production subscription or diagnostics SDK configuration. |
 | Screen sizes | Five-tab navigation, wide list/detail screens, larger text, light and dark appearance, TalkBack labels | Verify on physical foldables and with accessibility services before release. |
 | Offline | Keystore-protected session and complete server reads, actual download age, private chat history, retry and cleanup | No offline financial write queue. |
 | Watch | Opt-in Wear OS insight display, sequence ordering, clear on disconnect and mirrored amount privacy | The grant is specific to the active connection. A real paired-device transfer still needs verification. |
@@ -32,7 +32,7 @@ Screens below are from Android emulators using fictional records.
 - **Billing** stays undecided. Self-hosted access is development-only. Release builds retain the free demo. There are no Play products, release signing credentials or store listing.
 - **Wallet and local-only mode** remain unavailable. Swift’s standalone Wallet entry is held back too. Android has no FinanceKit account reader or publisher. A separate data source, consent and backend contract would need a product decision. There is no manually entered local ledger.
 - **Push** remains off. The [pinned push subscription contract](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml#L598) accepts iOS. The app does not fabricate a platform value or register an Android token.
-- **Telemetry** stays off in these builds. No PostHog or Sentry keys, automatic capture, usage events or crash uploads are configured.
+- **Telemetry** stays off in the default builds. [Debug reporting](Reporting.md) supports explicit usage events and filtered diagnostics. Live ingestion and distribution disclosures remain unverified.
 - **Localization and release readiness** are partial. The introduction and Wear OS prompts include Spanish. The connected UI is primarily English. The test plan covers emulators and offline fixtures. Live SSO, hardware-backed passkeys, on-device generation, cross-device delivery and a production release remain separate checks.
 
 ## Changes after the Swift rebuild

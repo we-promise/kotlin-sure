@@ -176,6 +176,7 @@ fun FlowCard(model: SureModel, expanded: Boolean = false) {
 
 @Composable
 private fun Latest(model: SureModel, client: SureClient) {
+    ReportHistoryFailure(model, model.recent, am.sure.core.reporting.HistoryScope.Recent)
     model.recent.Show(model::refresh) { records ->
         Group {
             TitledActions(Modifier.padding(start = 18.dp, end = 8.dp, top = 8.dp), title = { Heading("Latest transactions") }) {

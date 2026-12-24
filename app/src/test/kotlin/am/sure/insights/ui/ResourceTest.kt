@@ -9,6 +9,19 @@ import java.time.Instant
 import kotlin.test.*
 
 class ResourceTest {
+    @Test fun aVisibleFailureIsReportedOnlyOnceAndNeverWithRetainedData() = runTest {
+        val resource = Resource<Int>()
+        resource.fetch { throw Failure(Problem.Timeout) }
+        assertEquals(Problem.Timeout, resource.visibleFailure())
+        assertNull(resource.visibleFailure())
+        resource.fetch { throw Failure(Problem.Timeout) }
+        assertEquals(Problem.Timeout, resource.visibleFailure())
+        resource.fetch { Read(2, first, Problem.Offline) }
+        assertNull(resource.visibleFailure())
+        resource.fetch { throw Failure(Problem.Server) }
+        assertNull(resource.visibleFailure())
+    }
+
     private val first = Instant.parse("2026-08-15T08:00:00Z")
     private val last = first.plusSeconds(90)
 

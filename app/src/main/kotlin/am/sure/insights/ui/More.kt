@@ -153,11 +153,8 @@ fun SettingsDetail(model: SureModel, client: SureClient, page: SettingsPage) {
                     IconPicker(model.icons)
                 }
                 SettingsPage.Privacy -> {
-                    Panel {
-                        Fact("Usage analytics", "Off")
-                        Fact("Crash reports", "Off")
-                    }
-                    Caption("Sure’s usage analytics and crash reporting are off. Credentials, saved chats and downloads are encrypted on this device.")
+                    PrivacyControls(model.reporting)
+                    Caption("Credentials, saved chats and downloads are encrypted on this device.")
                     Caption("Messages sent to Sure are processed by the server you connected to. Choose an on-device chat to keep the conversation here.")
                     Caption("Sending a question to this device starts Google ML Kit. It collects device, app and language information and performance metrics. Your questions and financial context are processed on your device.")
                     Caption("Files you save outside the app remain after you log out.")

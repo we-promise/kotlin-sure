@@ -3,6 +3,7 @@ package am.sure.insights
 import am.sure.core.api.*
 import am.sure.core.domain.*
 import am.sure.core.session.*
+import am.sure.core.reporting.*
 import am.sure.insights.design.SureTheme
 import am.sure.insights.platform.*
 import am.sure.insights.ui.*
@@ -41,7 +42,7 @@ class SureUiTest {
     private val watchPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
     @Volatile private var entitled = true
 
-    private fun launch(expected: String = "Get started") {
+    private fun launch(expected: String = "Get started", reporting: Reporting = Reporting(storage)) {
         val connection = Connection(storage, BackendAccess { entitled }, "test", "test", clock, { UUID.randomUUID().toString() }, server)
         val assistant = DeviceAssistant { _, _, facts ->
             if ("Net worth" !in facts) throw Failure(Problem.Unavailable)
@@ -54,7 +55,7 @@ class SureUiTest {
             val host = ui.activity
             host.enableEdgeToEdge()
             model = ViewModelProvider(host, viewModelFactory {
-                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver), icons, watch) }
+                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver), icons, watch, reporting) }
             })[SureModel::class.java]
         }
         ui.setContent { SureTheme { SureApp(model) } }
@@ -297,6 +298,29 @@ class SureUiTest {
         await("different.example:8443/home")
         icon("Back")
         ui.onNode(hasText("Server address") and hasSetTextAction()).assertTextContains("different.example:8443/home")
+    }
+
+    @Test fun privacyCanBeChangedBeforeCredentialsWithConfiguredTestServices() {
+        val reporting = Reporting(storage,
+            startUsage = { object : UsageSink {
+                override fun send(event: UsageEvent, anonymousId: UUID) = Unit
+                override fun close() = Unit
+            } },
+            startDiagnostics = { object : DiagnosticSink {
+                override fun send(record: DiagnosticRecord) = Unit
+                override fun close() = Unit
+            } })
+        launch(reporting = reporting)
+        tap("Get started")
+        tap("Privacy")
+        await("Usage analytics").assertIsOn().performClick()
+        await("Crash reports").assertIsOn().performClick()
+        await("Usage analytics").assertIsOff()
+        await("Crash reports").assertIsOff()
+        tap("Done")
+        await("Try the demo")
+        assertTrue(server.requests.isEmpty())
+        assertEquals(ReportingState(), reporting.state.value)
     }
 
     @Test fun releasePolicyStopsBeforeCredentials() {

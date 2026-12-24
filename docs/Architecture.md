@@ -53,7 +53,7 @@ A thread stays with the destination chosen before its first message. Sure chat u
 
 **Hide amounts** blurs figures on API 31 and later and masks them on older devices. TalkBack retains the text. Insight and chat prose conceal words containing digits. The setting is a visual privacy control. It does not remove the underlying financial data.
 
-This baseline contains no PostHog or Sentry integration. Settings reports both as off. The app [disables ML Kit’s startup provider](https://developers.google.com/android/reference/com/google/mlkit/common/MlKit) and initializes it on the first explicit on-device send. Google documents [SDK metrics](https://developers.google.com/ml-kit/android-data-disclosure) including device and app information, identifiers, configured languages and performance data. Review SDK disclosures and Play Data safety before distribution.
+PostHog and Sentry are off in default builds and absent from release and Wear OS. A separate debug configuration supports [explicit events and redacted crash reports](Reporting.md). Opt-outs persist through logout. The app [disables ML Kit’s startup provider](https://developers.google.com/android/reference/com/google/mlkit/common/MlKit) and initializes it on the first explicit on-device send. Google documents [SDK metrics](https://developers.google.com/ml-kit/android-data-disclosure) including device and app information, identifiers, configured languages and performance data. Review SDK disclosures and Play Data safety before distribution.
 
 ## Wear OS
 

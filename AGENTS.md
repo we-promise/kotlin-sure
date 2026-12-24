@@ -22,7 +22,7 @@ This repository holds the Android phone, tablet and Wear OS clients. Read [the a
 
 Use `BigDecimal` or minor units with currency. Respect classifications and signs, server net worth, date windows and pagination. Never infer a balance from the first page or sum holdings into an FX-adjusted total. Keep server-formatted amounts opaque.
 
-Store private data under Android Keystore protection and outside backups. Never log credentials, URLs, finance records, prompts or raw error responses. Preserve the HTTPS and same-origin redirect restrictions. Local chat and server chat must remain separate destinations. Do not add telemetry collectors without revisiting the privacy documentation and opt-out controls.
+Store private data under Android Keystore protection and outside backups. Never log credentials, URLs, finance records, prompts or raw error responses. Preserve the HTTPS and same-origin redirect restrictions. Local chat and server chat must remain separate destinations. Keep [reporting](docs/Reporting.md) off in default builds. Use the closed event vocabulary and injected adapters. Do not add collectors without revisiting the privacy documentation and opt-out controls.
 
 ## Verification
 
