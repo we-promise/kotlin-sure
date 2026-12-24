@@ -55,4 +55,4 @@ internal fun BackendAccess.check(url: HttpUrl) {
 }
 
 internal typealias Query = List<Pair<String, String>>
-internal enum class Method { GET, POST, PATCH, DELETE }
+enum class Method { GET, POST, PATCH, DELETE }

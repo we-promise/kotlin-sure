@@ -21,7 +21,9 @@ internal class Memory : PrivateStorage {
     override fun replace(key: String, bytes: ByteArray?) {
         if (bytes == null) values.remove(key) else values[key] = bytes
     }
-    override fun clearDownloads() { values.keys.removeAll { it.startsWith("cache/") } }
+    override fun clearDownloads(groups: Set<String>) {
+        values.keys.removeAll { it.startsWith("cache/") && (groups.isEmpty() || it.split('/')[2] in groups) }
+    }
 }
 
 internal class Fake(val memory: Memory = Memory()) : Exchange {

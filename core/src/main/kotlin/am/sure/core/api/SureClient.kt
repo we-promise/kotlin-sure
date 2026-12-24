@@ -12,6 +12,11 @@ class SureClient internal constructor(internal val auth: Authorized, verified: L
     val connectionId get() = auth.downloads.sessionId
     private val initial = AtomicReference(verified)
     val transactions = Transactions(auth)
+    val chats = Chats(auth)
+    val bills = Bills(auth)
+    val investments = Investments(auth)
+    val imports = Imports(auth)
+    val exports = Exports(auth)
 
     suspend fun accounts(): Read<List<Account>> = auth.downloads.read("accounts") {
         initial.getAndSet(null) ?: loadAccounts { auth.request("accounts", query = it) }
@@ -35,7 +40,7 @@ class SureClient internal constructor(internal val auth: Authorized, verified: L
 
     suspend fun acknowledge(id: String) {
         auth.request("insights/${id.uuid()}/acknowledge", Method.PATCH, expected = setOf(204))
-        auth.downloads.invalidate()
+        auth.downloads.invalidate("insights")
     }
 
     suspend fun budget(): Read<Budget?> = auth.downloads.read("budget") { auth.budget() }

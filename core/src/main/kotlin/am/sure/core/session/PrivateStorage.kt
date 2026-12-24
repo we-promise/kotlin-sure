@@ -16,7 +16,7 @@ import java.time.Instant
 interface PrivateStorage {
     fun read(key: String): ByteArray?
     fun replace(key: String, bytes: ByteArray?)
-    fun clearDownloads()
+    fun clearDownloads(groups: Set<String> = emptySet())
 }
 
 data class Read<T>(val value: T, val fetchedAt: Instant, val fallback: Problem? = null)
@@ -37,10 +37,10 @@ internal class Downloads(
         if (!isCurrent()) throw Failure(Problem.StaleSession)
     }
 
-    suspend fun invalidate() = lock.withLock {
+    suspend fun invalidate(vararg groups: String) = lock.withLock {
         current()
         generation++
-        storage.clearDownloads()
+        storage.clearDownloads(groups.toSet())
     }
 
     suspend inline fun <reified T> read(key: String, crossinline load: suspend () -> T): Read<T> {

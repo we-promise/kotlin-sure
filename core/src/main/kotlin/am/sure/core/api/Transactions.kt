@@ -56,13 +56,13 @@ class Transactions internal constructor(private val auth: Authorized) {
             else auth.request("tags/${id.uuid()}", Method.PATCH, body = body)
         val tag = decode<LabelDTO>(response).record()
         requireData(id == null || id.uuid() == tag.id)
-        auth.downloads.invalidate()
+        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
         return tag
     }
 
     suspend fun deleteTag(id: String) {
         auth.request("tags/${id.uuid()}", Method.DELETE, expected = setOf(200, 204))
-        auth.downloads.invalidate()
+        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
     }
 
     suspend fun create(accountId: String, draft: TransactionEdit) = save(null, draft.fields(accountId.uuid()))
@@ -72,7 +72,7 @@ class Transactions internal constructor(private val auth: Authorized) {
 
     suspend fun delete(id: String) {
         auth.request("transactions/${id.uuid()}", Method.DELETE, expected = setOf(200, 204))
-        auth.downloads.invalidate()
+        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
     }
 
     private suspend fun save(id: String?, fields: Fields): Transaction {
@@ -81,7 +81,7 @@ class Transactions internal constructor(private val auth: Authorized) {
             else auth.request("transactions/$id", Method.PATCH, body = payload)
         val record = decode<TransactionDTO>(result).record()
         requireData((id == null || id == record.id) && (fields.account_id == null || fields.account_id == record.account.id))
-        auth.downloads.invalidate()
+        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
         return record
     }
 

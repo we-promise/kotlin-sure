@@ -1,0 +1,65 @@
+package am.sure.core.session
+
+import am.sure.core.api.*
+import am.sure.core.domain.*
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Clock
+import java.util.UUID
+
+/** Local transcripts have no server destination or automatic fallback. */
+class LocalChats(
+    private val storage: PrivateStorage,
+    private val assistant: DeviceAssistant,
+    private val clock: Clock,
+    private val id: () -> String = { UUID.randomUUID().toString() },
+) {
+    private val lock = Mutex()
+    private var version = 0L
+    private val key = "localChats"
+    private fun load() = storage.read(key)?.let { decode<List<ThreadDetail>>(it.decodeToString()) }.orEmpty()
+    private fun save(items: List<ThreadDetail>) {
+        storage.replace(key, if (items.isEmpty()) null else wire.encodeToString(items).encodeToByteArray())
+        version++
+    }
+
+    suspend fun list() = lock.withLock { load().map { it.chat } }
+
+    suspend fun open(id: String) = lock.withLock {
+        load().singleOrNull { it.chat.id == id } ?: throw Failure(Problem.Unavailable)
+    }
+
+    suspend fun send(chatId: String?, text: String, context: String): ThreadDetail {
+        validInput(text.isNotBlank())
+        val (previous, ticket) = lock.withLock {
+            val old = if (chatId == null) null else load().singleOrNull { it.chat.id == chatId }
+                ?: throw Failure(Problem.Unavailable)
+            old to version
+        }
+        val sent = Message(id(), text.trim(), true, clock.instant())
+        val history = previous?.messages.orEmpty()
+        val result = assistant.respond(sent.text, history, context)
+        currentCoroutineContext().ensureActive()
+        if (result.isBlank()) throw Failure(Problem.Unavailable)
+        val reply = Message(id(), result, false, clock.instant())
+        val messages = history + sent + reply
+        val chat = Conversation(chatId ?: id(), previous?.chat?.title ?: sent.text.take(60),
+            reply.sent, messages.size, Destination.Device)
+        val detail = ThreadDetail(chat, messages)
+        return lock.withLock {
+            if (ticket != version) throw Failure(Problem.StaleSession)
+            save(listOf(detail) + load().filterNot { it.chat.id == chat.id })
+            detail
+        }
+    }
+
+    suspend fun rename(id: String, name: String) = lock.withLock {
+        validInput(name.isNotBlank())
+        save(load().map { if (it.chat.id == id) it.copy(chat = it.chat.copy(title = name.trim())) else it })
+    }
+
+    suspend fun delete(id: String) = lock.withLock { save(load().filterNot { it.chat.id == id }) }
+    suspend fun clear() = lock.withLock { save(emptyList()) }
+}

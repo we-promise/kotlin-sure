@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-internal class CallSpec(
+class CallSpec(
     val url: HttpUrl,
     val method: Method = Method.GET,
     val body: String? = null,
@@ -26,7 +26,7 @@ internal class CallSpec(
     val limit: Long = 16L * 1024 * 1024,
 )
 
-internal class Answer(
+class Answer(
     val status: Int,
     val bytes: ByteArray,
     val type: String = "application/json",
@@ -35,7 +35,7 @@ internal class Answer(
     fun text() = decoded { bytes.decodeToString(throwOnInvalidSequence = true) }
 }
 
-internal fun interface Exchange {
+fun interface Exchange {
     suspend fun execute(spec: CallSpec): Answer
 }
 

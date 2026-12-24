@@ -30,7 +30,7 @@ private class NewUser(val email: String, val password: String, val first_name: S
 @Serializable
 private class Signup(val user: NewUser, val device: Device, val invite_code: String? = null)
 
-class Connection internal constructor(
+class Connection(
     private val storage: PrivateStorage,
     internal val access: BackendAccess,
     private val osVersion: String,
@@ -44,6 +44,7 @@ class Connection internal constructor(
         clock: Clock = Clock.systemDefaultZone(), id: () -> String = { UUID.randomUUID().toString() },
     ) : this(storage, access, osVersion, version, clock, id, HttpExchange())
 
+    val selfHostedAvailable get() = access.hasDevelopmentEntitlement()
     internal val transport = Transport(access, exchange)
     private val commitLock = Mutex()
     @Volatile private var active: Credentials? = null
