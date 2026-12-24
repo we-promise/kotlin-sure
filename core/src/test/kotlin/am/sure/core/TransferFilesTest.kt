@@ -171,5 +171,10 @@ class TransferFilesTest {
         assertEquals(listOf(2000L, 2000L), waits)
         fake.reply(export("failed"))
         assertEquals("failed", api.await(job) {}.status)
+        repeat(30) { fake.reply(export("processing")) }
+        waits.clear()
+        assertEquals("processing", api.await(job) { waits.add(it) }.status)
+        assertEquals(List(30) { 2_000L }, waits)
+        assertEquals(1, fake.calls.count { it.method == Method.POST })
     }
 }

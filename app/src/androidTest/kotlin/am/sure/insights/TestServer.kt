@@ -104,6 +104,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
         readOnly?.respond(path, spec)?.let { return it }
         accountHistory?.respond(path, spec)?.let { return it }
         if (path == "imports" && spec.method == Method.POST) importReply?.await()
+        files?.blockFirstCheck(path)
         files?.respond(path, spec)?.let { return it }
         val accounts = spec.url.queryParameter("account_id")
         return when {

@@ -49,6 +49,8 @@ class FileTransfers(
         private set
     var exportRevision by mutableIntStateOf(0)
         private set
+    var pendingExport by mutableStateOf<Export?>(null)
+        private set
     private var requesting = false
     val exporting = ActionState(scope) { error ->
         exportMessage = when {
@@ -61,18 +63,42 @@ class FileTransfers(
     }
 
     fun request() {
-        if (exporting.busy) return
+        if (exporting.busy || pendingExport != null) return
         requesting = true
         exportMessage = "Preparing your export…"
-        val service = client.exports
-        exporting.submit({ service.await(service.request()) }) { item ->
-            exportMessage = when (item.status) {
-                "completed" -> "Your export is ready."
-                "failed" -> "The export failed."
-                else -> "Still preparing. Refresh to check again."
+        exporting.submit({ client.exports.request() }) { item ->
+            if (item.status == "completed" || item.status == "failed") finishExport(item)
+            else {
+                pendingExport = item
+                exportRevision++
             }
-            exportRevision++
         }
+    }
+
+    /** Only the visible screen waits for status. Leaving never repeats the request. */
+    suspend fun observeExport(item: Export) {
+        if (pendingExport != item) return
+        val result = try {
+            withContext(Dispatchers.IO) { client.exports.await(item) }
+        } catch (_: Failure) {
+            if (pendingExport == item && client.isCurrent()) {
+                pendingExport = null
+                exportMessage = "Couldn’t check the export. Refresh the list before requesting another copy."
+                exportRevision++
+            }
+            return
+        }
+        if (pendingExport == item && client.isCurrent()) finishExport(result)
+    }
+
+    private fun finishExport(item: Export) {
+        pendingExport = null
+        exportMessage = when (item.status) {
+            "completed" -> "Your export is ready."
+            "failed" -> "The export failed."
+            else -> "Still preparing. Refresh to check again."
+        }
+        exportRevision++
     }
 
     fun destinationFor(item: Export): String {
@@ -100,5 +126,6 @@ class FileTransfers(
         scope.cancel()
         draft = null
         selected = null
+        pendingExport = null
     }
 }

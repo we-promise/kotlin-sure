@@ -62,6 +62,17 @@ private fun ImportEditor(model: SureModel, api: SureClient, draft: UploadDraft, 
     val document = draft.document
     val action = draft.action
     val result = draft.result
+    if (draft.reviewed && !action.busy) {
+        val records = when {
+            document.archive -> "the accounts, transactions and other records in this file"
+            result?.count == 1 -> "one transaction"
+            result != null -> "${result.count} transactions"
+            else -> "the checked transactions"
+        }
+        Confirm("Confirm import", "This adds $records to ${api.server.label}. You can only undo this on the web.",
+            "Import into Sure", draft::cancelReview, draft::publish)
+        return
+    }
     Sheet(if (document.archive) "Restore a Sure export" else "Import transactions", close) {
         Fact("File size", "${document.bytes} bytes")
         Caption("This sends the file to ${api.server.label}. Only continue if you trust this server.")
@@ -92,11 +103,7 @@ private fun ImportEditor(model: SureModel, api: SureClient, draft: UploadDraft, 
         when {
             !draft.ready -> MainButton("Check file with Sure", !action.busy, click = draft::check)
             !draft.reviewed -> MainButton("Review import", !action.busy, click = draft::review)
-            else -> {
-                Caption(if (document.archive) "Sure will add the accounts, transactions and other records in this file. You can only undo this on the web."
-                    else "Sure will add the checked transactions. You can only undo this on the web.")
-                MainButton("Import into Sure", !action.busy, click = draft::publish)
-            }
+            else -> MainButton("Import into Sure", enabled = false, click = draft::publish)
         }
     }
 }

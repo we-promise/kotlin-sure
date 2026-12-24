@@ -16,9 +16,11 @@ class UploadDraft(
 ) {
     var options by mutableStateOf(CsvOptions())
         private set
-    private var checked by mutableStateOf<Pair<CsvOptions, FileCheck>?>(null)
-    val result get() = checked?.takeIf { it.first == options }?.second
-    val headers get() = checked?.second?.headers.orEmpty()
+    var result by mutableStateOf<FileCheck?>(null)
+        private set
+    var headers by mutableStateOf<List<String>>(emptyList())
+        private set
+    private var inferred = false
     val ready get() = document.skipCheck || result?.valid == true
     var reviewed by mutableStateOf(false)
         private set
@@ -40,8 +42,9 @@ class UploadDraft(
     }
 
     fun edit(value: CsvOptions) {
-        if (action.busy) return
+        if (action.busy || value == options) return
         options = value
+        result = null
         reviewed = false
         submissionFailure = null
         action.clear()
@@ -50,21 +53,27 @@ class UploadDraft(
     fun check() {
         if (ready || action.busy) return
         val chosen = options
-        val infer = checked == null
+        val infer = !inferred
         action.submit({
             if (document.archive) chosen to service.checkArchive(document.text) else {
                 val first = service.check(chosen.file(document.text))
                 val guessed = if (infer) chosen.guess(first.headers) else chosen
                 guessed to if (guessed == chosen) first else service.check(guessed.file(document.text))
             }
-        }) { (mapping, result) ->
+        }) { (mapping, response) ->
+            inferred = true
             options = mapping
-            checked = mapping to result
+            headers = response.headers
+            result = response
         }
     }
 
     fun review() {
         if (ready && !action.busy) reviewed = true
+    }
+
+    fun cancelReview() {
+        if (!action.busy) reviewed = false
     }
 
     fun publish() {

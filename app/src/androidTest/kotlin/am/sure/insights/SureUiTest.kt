@@ -735,8 +735,35 @@ class SureUiTest {
         await("Ready to import · 1 row")
         assertEquals(2, server.requests.count { it == "POST imports/preflight" })
         tap("Review import")
+        await("Confirm import")
         assertFalse(server.requests.contains("POST imports"))
         tap("Import into Sure")
+    }
+
+    @Test fun cancellingReviewPreservesColumnChoicesButAnyEditInvalidatesPreflight() {
+        server.files = FileFixture()
+        demo()
+        tap("More")
+        tap("Imports")
+        tap("Choose a file")
+        tap("Check file with Sure")
+        await("Ready to import · 1 row")
+        tap("Review import")
+        await("Confirm import")
+        tap("Cancel")
+        await("Ready to import · 1 row")
+        tap("Account")
+        tap("Everyday Checking")
+        await("Check file with Sure")
+        tap("Account")
+        tap("From file")
+        await("Check file with Sure")
+        ui.onNodeWithText("Review import").assertDoesNotExist()
+        await("Columns")
+        tap("Check file with Sure")
+        await("Ready to import · 1 row")
+        assertEquals(3, server.requests.count { it == "POST imports/preflight" })
+        assertFalse(server.requests.contains("POST imports"))
     }
 
     @Test fun importSendsOnlyAfterReviewAndDisplaysTheServerRows() {
@@ -775,6 +802,26 @@ class SureUiTest {
         ui.waitUntil(5_000) { server.requests.count { it == "GET imports" } >= 2 }
         assertEquals(1, server.requests.count { it == "POST imports" })
         assertNull(model.transfers?.draft)
+    }
+
+    @Test fun exportStatusChecksStopWhenLeavingAndResumeWithoutRequestingAnotherCopy() {
+        val files = FileFixture().also { it.preparing = true }
+        server.files = files
+        demo()
+        tap("More")
+        tap("Exports")
+        tap("Request export")
+        tap("Prepare export")
+        ui.waitUntil(8_000) { files.checkingExport.isCompleted }
+        await("Request export").assertIsNotEnabled()
+        tap("Home")
+        ui.waitUntil(5_000) { files.stoppedChecking.isCompleted }
+        files.preparing = false
+        tap("More")
+        await("Your export is ready.")
+        await("Save file · 2 bytes")
+        assertEquals(1, server.requests.count { it == "POST family_exports" })
+        assertFalse(server.requests.any { it.endsWith("/download") })
     }
 
     @Test fun exportedRecordsAreWrittenOnlyAfterSelectingADestination() {

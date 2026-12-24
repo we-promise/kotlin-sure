@@ -18,12 +18,22 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 
 @Composable
 fun ExportsPage(model: SureModel, client: SureClient) {
     val files = model.transfers ?: return
     val action = files.exporting
     val exports = client.exports
+    val pending = files.pendingExport
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, files, pending) {
+        if (pending != null) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            files.observeExport(pending)
+        }
+    }
     var creating by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), files::save)
     Column {
@@ -32,7 +42,7 @@ fun ExportsPage(model: SureModel, client: SureClient) {
             Panel {
                 Heading("A copy of your data")
                 Caption("Ask Sure to prepare your household’s records. The file contains private information. Save it in a location you trust.")
-                MainButton("Request export", !action.busy) { creating = true }
+                MainButton("Request export", !action.busy && pending == null) { creating = true }
                 files.exportMessage?.let { Caption(it) }
                 action.Feedback()
             }
