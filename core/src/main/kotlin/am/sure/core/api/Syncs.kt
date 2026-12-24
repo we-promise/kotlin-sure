@@ -4,11 +4,20 @@ import kotlinx.serialization.Serializable
 import java.time.Instant
 
 data class Sync(
-    val id: String, val status: String, val subject: String?, val parent: String?, val created: Instant,
+    val id: String, val status: State, val subject: String?, val parent: String?, val created: Instant,
     val started: Instant?, val finished: Instant?, val children: Int,
-)
+) {
+    enum class State { Pending, Syncing, Completed, Failed, Stale }
+}
 
-data class SyncHistory(val latest: Sync?, val items: List<Sync>, val total: Int)
+data class SyncHistory(val latest: Sync?, val items: List<Sync>, val total: Int) {
+    // Count the entire page for pagination, then group only the rows whose parent is present.
+    // A page starting in the middle of an earlier job must still show its orphaned parts.
+    val recent: List<Sync> get() {
+        val present = items.mapTo(mutableSetOf()) { it.id }
+        return items.filterNot { it.parent in present }.ifEmpty { items }
+    }
+}
 
 suspend fun SureClient.syncHistory(): SyncHistory {
     val latest = decode<Latest>(auth.request("syncs/latest")).data?.record()
@@ -29,10 +38,11 @@ suspend fun SureClient.syncHistory(): SyncHistory {
     val completed_at: String? = null, val failed_at: String? = null,
 ) {
     fun record(): Sync {
-        requireData(status in listOf("pending", "syncing", "completed", "failed", "stale") && children_count >= 0)
+        val state = Sync.State.entries.singleOrNull { it.name.lowercase() == status } ?: throw Failure(Problem.Malformed)
+        requireData(children_count >= 0)
         syncable.id.uuid()
-        val finished = if (status == "failed") failed_at ?: completed_at else completed_at ?: failed_at
-        return Sync(id.uuid(), status, syncable.name, parent_id?.uuid(), created_at.instant(), syncing_at?.instant(),
+        val finished = if (state == Sync.State.Failed) failed_at ?: completed_at else completed_at ?: failed_at
+        return Sync(id.uuid(), state, syncable.name?.takeIf { it.isNotBlank() }, parent_id?.uuid(), created_at.instant(), syncing_at?.instant(),
             finished?.instant(), children_count)
     }
 }

@@ -66,6 +66,30 @@ class MoreApiTest {
         assertEquals("/api/v1/syncs/latest", fake.calls[1].url.encodedPath)
     }
 
+    @Test fun syncHistoryGroupsChildrenOnlyWhenTheirParentIsPresent() = runTest {
+        val fake = Fake()
+        val api = fake.signedIn()
+        fun job(n: Int, status: String, parent: Int? = null): String {
+            val owner = parent?.let { JsonPrimitive(id(it)) } ?: JsonNull
+            return """{"id":"${id(n)}","status":"$status","syncable":{"id":"${id(80)}","type":"Family"},
+                "parent_id":$owner,"children_count":0,"created_at":"2026-08-27T02:00:${n}Z"}"""
+        }
+        fun history(vararg items: String) {
+            fake.reply(response("""{"data":null}"""))
+            fake.reply(response("""{"data":[${items.joinToString()}],"meta":{"page":1,"per_page":100,
+                "total_pages":1,"total_count":${items.size}}}"""))
+        }
+        history(job(20, "completed"), job(21, "syncing", 20), job(22, "stale", 19))
+        val result = api.syncHistory()
+        assertNull(result.latest)
+        assertEquals(3, result.total)
+        assertEquals(3, result.items.size)
+        assertEquals(listOf(id(22), id(20)), result.recent.map { it.id })
+        assertEquals(Sync.State.Stale, result.recent.first().status)
+        history(job(23, "unknown"))
+        fails(Problem.Malformed) { api.syncHistory() }
+    }
+
     @Test fun transfersAndRejectedPairsKeepBothSidesReadOnly() = runTest {
         val fake = Fake()
         val api = fake.signedIn()
