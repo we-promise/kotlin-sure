@@ -50,6 +50,9 @@ class ReplyDocumentTest {
         assertEquals("The amount •••• went to food on ••••", masked.text)
         assertTrue(masked.spanStyles.isNotEmpty())
         assertEquals("••••", AnnotatedString("€3,500.18").hiddenAmounts().text)
+        assertEquals("Total ••••\nSpent ••••\u00a0today",
+            AnnotatedString("Total $𝟷𝟶𝟶.𝟻𝟶\nSpent १०\u00a0today").hiddenAmounts().text)
+        assertEquals("••••", AnnotatedString("𝟸").hiddenAmounts().text)
     }
 
     @Test fun unsupportedOrUnusuallyLargeMessagesRemainAvailableAsText() {

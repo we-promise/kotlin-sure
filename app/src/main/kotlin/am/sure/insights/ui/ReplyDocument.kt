@@ -1,5 +1,6 @@
 package am.sure.insights.ui
 
+import am.sure.core.domain.numericWords
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -109,19 +110,17 @@ internal class ReplyDocument(val blocks: List<Part>) {
     }
 }
 
-private val words = Regex("""\S+""")
-
 /** Mask a whole numeric word, including an adjacent currency sign, across inline style boundaries. */
 internal fun AnnotatedString.hiddenAmounts(): AnnotatedString {
-    if (text.none(Char::isDigit)) return this
+    val ranges = text.numericWords().iterator()
+    if (!ranges.hasNext()) return this
     val source = this
     return buildAnnotatedString {
         var start = 0
-        for (match in words.findAll(source.text)) {
-            if (match.value.none(Char::isDigit)) continue
-            append(source.subSequence(start, match.range.first))
+        for (word in ranges) {
+            append(source.subSequence(start, word.first))
             append("••••")
-            start = match.range.last + 1
+            start = word.last + 1
         }
         append(source.subSequence(start, source.length))
     }

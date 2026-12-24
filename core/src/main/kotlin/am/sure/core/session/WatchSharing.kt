@@ -5,6 +5,7 @@ import am.sure.core.api.Problem
 import am.sure.core.api.decode
 import am.sure.core.api.wire
 import am.sure.core.domain.Insight
+import am.sure.core.domain.maskAmounts
 import am.sure.wearlink.FeedCodec
 import am.sure.wearlink.WatchInsight
 import kotlinx.coroutines.sync.Mutex
@@ -32,7 +33,6 @@ class WatchSharing(
     private class Grant(val stream: String, val revision: Long, val owner: String?, val clearing: Boolean)
     private val key = "wearSharing"
     private val lock = Mutex()
-    private val amount = Regex("""\S*\d\S*""")
 
     private fun grant() = storage.read(key)?.let { decode<Grant>(it.decodeToString()) }
     private fun save(value: Grant) = storage.replace(key, wire.encodeToString(value).encodeToByteArray())
@@ -70,8 +70,8 @@ class WatchSharing(
         }
         val stream = saved?.stream ?: newStream()
         val revision = (saved?.revision ?: 0L) + 1
-        fun display(value: String) = if (private) amount.replace(value, "••••") else value
-        val records = read.value.map { WatchInsight(it.type, display(it.title), display(it.body), it.priority) }
+        fun display(value: String) = if (private) value.maskAmounts() else value
+        val records = read.value.map { WatchInsight(display(it.type), display(it.title), display(it.body), it.priority) }
         val payload = FeedCodec.encode(stream, revision, read.fetchedAt.toEpochMilli(), records)
         val next = Grant(stream, revision, owner, false)
         save(next)

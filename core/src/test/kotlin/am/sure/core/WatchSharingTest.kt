@@ -39,6 +39,23 @@ class WatchSharingTest {
         assertTrue(make().reconcile().enabled)
     }
 
+    @Test fun hiddenAmountsUseTheSameUnicodeDigitRulesAcrossTheEntireWatchItem() = runTest {
+        val privateInsight = records.value.single().copy(
+            type = "custom_１２", title = "مدفوعات ٣٥.٨٠", body = "Total $𝟷𝟶𝟶.𝟻𝟶\nSpent १०\u00a0today",
+        )
+        val read = Read(listOf(privateInsight), today.instant())
+        val sharing = make()
+        sharing.send(identity!!, read, private = true, confirmed = true)
+        val masked = FeedCodec.decode(output.single())!!.records.single()
+        assertEquals("••••", masked.type)
+        assertEquals("مدفوعات ••••", masked.title)
+        assertEquals("Total ••••\nSpent ••••\u00a0today", masked.body)
+        sharing.send(identity!!, read, private = false)
+        val visible = FeedCodec.decode(output.last())!!.records.single()
+        assertEquals(privateInsight.body, visible.body)
+        assertEquals(privateInsight.title, visible.title)
+    }
+
     @Test fun replacementAndLateResultsCannotReuseConsent() = runTest {
         val sharing = make()
         val owner = identity!!
