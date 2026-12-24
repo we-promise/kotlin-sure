@@ -128,6 +128,22 @@ class TransferFilesTest {
         assertNull(fake.calls.last().authorization)
     }
 
+    @Test fun theFreeDemoCannotExtendItsGrantToAnExternalExportHost() = runTest {
+        val fake = Fake()
+        fake.entitled = false
+        fake.reply(response("""{"access_token":"sample"}"""))
+        fake.give("accounts-empty")
+        val service = fake.connection.demo().exports
+        fake.reply(Answer(302, byteArrayOf(), location = "https://files.example/export"))
+        fails(Problem.Paused) { service.download(id(4)) }
+        assertEquals(3, fake.calls.size)
+        assertTrue(fake.calls.all { it.url.host == "demo.sure.am" })
+        fake.reply(Answer(302, byteArrayOf(), location = "/export"))
+        fake.reply(Answer(200, "{}".encodeToByteArray(), "application/octet-stream"))
+        assertContentEquals("{}".encodeToByteArray(), service.download(id(4)))
+        assertNull(fake.calls.last().authorization)
+    }
+
     @Test fun exportRechecksEntitlementBeforeFileTransfer() = runTest {
         val fake = Fake()
         val api = fake.signedIn().exports

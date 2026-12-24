@@ -27,7 +27,7 @@ A failed check or sign-in offers a preview of the latest connection details. Onl
 
 Every transport operation checks access. The pinned client-category enum has no Kotlin-native value. Authenticated calls use `X-Sure-Client: other`, and unauthenticated calls omit it. A GET redirect must stay on the original HTTPS origin. Writes are never redirected. The HTTP adapter suppresses OkHttp’s built-in replay of 503 responses with an immediate retry header, including POST, PATCH and DELETE. An unexpected login page, proxy authentication or gateway is classified before a 401 can initiate token refresh.
 
-Merchant images must be the exact authenticated logo endpoint on the configured server, including the base path. No third-party logo URL is fetched. Images have a 5 MiB response limit, bounded decoding and a memory-only cache. A failed image does not initiate credential refresh. A signed export can point at another HTTPS host. That follow-up is a fresh, unauthenticated GET without cookies or redirects.
+Merchant images must be the exact authenticated logo endpoint on the configured server, including the base path. No third-party logo URL is fetched. Images have a 5 MiB response limit, bounded decoding and a memory-only cache. A failed image does not initiate credential refresh. A signed export can point at another HTTPS host. That follow-up is a fresh, unauthenticated GET without cookies or redirects. Both the connected server and file host must pass the access policy. The free demo entitlement covers only its own origin.
 
 ## Persistence and freshness
 

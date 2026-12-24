@@ -194,6 +194,8 @@ internal class Transport(
         if (!target.isHttps || target.username.isNotEmpty() || target.password.isNotEmpty() || target.fragment != null) {
             throw Failure(Problem.Gateway)
         }
+        // A signed download can leave the configured origin. The demo grant covers only its own origin.
+        access.check(target)
         return exchange.execute(CallSpec(target, accept = "*/*", limit = 64L * 1024 * 1024))
     }
 }
