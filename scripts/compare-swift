@@ -114,7 +114,12 @@ def describe(repo, parent, sha):
 
 
 def comparison(repo, baseline, revision):
-    base, head = resolve(repo, baseline), resolve(repo, revision)
+    try:
+        base = resolve(repo, baseline)
+    except ValueError as error:
+        raise ValueError(f"Cannot read Swift baseline {baseline}. Use a complete, up-to-date checkout "
+                         "or omit --repo for a temporary clone.") from error
+    head = resolve(repo, revision)
     mainline = git(repo, "rev-list", "--first-parent", head).splitlines()
     if base not in mainline:
         raise ValueError("Baseline is missing from the selected first-parent history. Check the branch and fetch full history.")
@@ -123,7 +128,7 @@ def comparison(repo, baseline, revision):
     return {"baseline": base, "head": head, "changes": changes}
 
 
-def main():
+def main(root=ROOT, upstream=UPSTREAM):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, help="use an existing Swift checkout without fetching or changing it")
     parser.add_argument("--head", help="local revision (default HEAD with --repo)")
@@ -131,24 +136,26 @@ def main():
     parser.add_argument("--json", action="store_true", help="include changed paths in machine-readable output")
     parser.add_argument("--check", action="store_true", help="exit 1 if there are changes to review")
     parser.add_argument("--verify-baseline", action="store_true",
-                        help="verify the pinned Sure commit and shared API fixture bytes in a local Swift checkout")
+                        help="verify the pinned Sure commit and the bytes of every shared API fixture")
     args = parser.parse_args()
     if args.head and not args.repo:
         parser.error("--head requires --repo")
-    if args.verify_baseline and (not args.repo or args.base):
-        parser.error("--verify-baseline requires --repo and the pinned baseline (omit --base)")
+    if args.verify_baseline and args.base:
+        parser.error("--verify-baseline checks the pin in docs/upstream.json (omit --base)")
     try:
-        pins = json.loads((ROOT / "docs/upstream.json").read_text())
+        pins = json.loads((root / "docs/upstream.json").read_text())
         baseline = args.base or pins["swift_sure"]
         with tempfile.TemporaryDirectory(prefix="sure-comparison-") as temp:
-            if args.repo:
-                report = comparison(args.repo, baseline, args.head or "HEAD")
-                if args.verify_baseline:
-                    report["verified"] = verify_baseline(args.repo, pins, ROOT / "core/src/test/resources/fixtures")
-            else:
-                git(temp, "clone", "--bare", "--single-branch", "--branch", "main", "--filter=blob:none",
-                    UPSTREAM + ".git", "source")
-                report = comparison(Path(temp) / "source", baseline, "main")
+            repo = args.repo
+            if not repo:
+                # Fixture validation needs blobs. Fetch them in one clone rather than on demand.
+                filters = [] if args.verify_baseline else ["--filter=blob:none"]
+                git(temp, "clone", "--bare", "--single-branch", "--branch", "main", *filters,
+                    upstream + ".git", "source")
+                repo = Path(temp) / "source"
+            report = comparison(repo, baseline, args.head or "HEAD")
+            if args.verify_baseline:
+                report["verified"] = verify_baseline(repo, pins, root / "core/src/test/resources/fixtures")
     except (OSError, ValueError, KeyError) as error:
         print("Comparison failed.", error, file=sys.stderr)
         return 2

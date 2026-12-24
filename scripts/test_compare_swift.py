@@ -1,11 +1,15 @@
 """Exercise the manual reviewer against a throwaway history, with no GitHub access."""
 
+import io
 import json
 import runpy
 import subprocess
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name("compare-swift").resolve()
 
@@ -92,6 +96,36 @@ class ComparisonTests(unittest.TestCase):
         entries = json.loads(result.stdout)["changes"]
         self.assertEqual(["Kotlin domain rules and JVM tests"], entries[0]["review"])
         self.assertEqual(["Wallet availability and server support"], entries[1]["review"])
+
+    def test_temporary_clone_checks_old_fixture_bytes_and_reports_later_merge(self):
+        sure = "a" * 40
+        self.commit("Docs/SureContractBaseline.md", "- Commit: `" + sure + "`")
+        fixture = "Tests/SureTests/Infrastructure/API/Fixtures/records.json"
+        self.commit(fixture, "{}")
+        pins = {"swift_sure": self.git("rev-parse", "HEAD"), "sure": sure}
+        self.commit(fixture, "Updated contract (#93)")
+        main = runpy.run_path(str(SCRIPT))["main"]
+        with tempfile.TemporaryDirectory() as project:
+            root = Path(project)
+            (root / "docs").mkdir()
+            (root / "docs/upstream.json").write_text(json.dumps(pins))
+            local = root / "core/src/test/resources/fixtures"
+            local.mkdir(parents=True)
+            (local / "records.json").write_text("{}")
+            output = io.StringIO()
+            with redirect_stdout(output), patch.object(sys, "argv", [str(SCRIPT), "--check", "--verify-baseline", "--json"]):
+                # Use this test repository’s .git directory, with no network involved.
+                self.assertEqual(1, main(root=root, upstream=str(self.repo) + "/"))
+            report = json.loads(output.getvalue())
+            self.assertEqual({"sure": sure, "fixtures": 1}, report["verified"])
+            self.assertEqual([93], [row["pull_request"] for row in report["changes"]])
+        self.assertEqual("", self.git("status", "--porcelain"))
+
+    def test_missing_pin_explains_how_to_use_a_fresh_checkout(self):
+        self.base = "f" * 40
+        result = self.compare()
+        self.assertEqual(2, result.returncode)
+        self.assertIn("omit --repo", result.stderr)
 
     def test_refuses_divergent_history(self):
         self.git("switch", "-c", "other")

@@ -27,6 +27,22 @@ Screens below are from Android emulators using fictional records.
 | Offline | Keystore-protected session and complete server reads, actual download age, private chat history, retry and cleanup | No offline financial write queue. |
 | Watch | Opt-in Wear OS insight display, sequence ordering, clear on disconnect and mirrored amount privacy | The grant is specific to the active connection. A real paired-device transfer still needs verification. |
 
+## Baseline verification
+
+The [Android app code at 52eff4d](https://github.com/we-promise/kotlin-sure/commit/52eff4d638aa9ed4c1c90d712aa8c9dffddecc47) passed a clean build of all four APKs using cached dependencies. The 145 JVM tests passed. Lint found no errors. With online dependency checks enabled, it reported only available dependency and tool updates. All 55 shared Swift JSON fixtures matched the reviewed revision byte for byte.
+
+| Emulator | Passed | Coverage notes |
+| --- | ---: | --- |
+| Android 8.0, API 26 | 54 | Minimum phone version. Two content-provider cases require API 29. |
+| Android 11, API 30 | 56 | Dark appearance with the font set to 115%. |
+| Android 15, API 35 | 56 | Phone using the Gradle connected test task. |
+| Android 16, API 36 | 56 | Unfolded 2076 × 2152 display with 16 KiB memory pages. |
+| Wear OS 5, API 34 | 2 | Small round display with injected snapshots. |
+
+The counts repeat the same phone suite on each target. After addressing keyboard timing in the test driver, the affected form cases also passed a focused rerun on API 26 and 30. Separate layout checks covered all five tabs at 170% text in landscape and 180% text on a wide dark display. Folding and unfolding preserved a partially entered server address including its port and base path.
+
+Locally signed test copies of both optimized release builds opened on emulators. The release phone kept the public demo available, disabled private-server entry and showed no credential fields after tapping that disabled row. The watch started with sharing off. The debug builds shared a signing identity. The release artifacts produced by Gradle remain unsigned. All device checks used disposable emulators and fictional records. See [Testing](Testing.md) for commands and the live provider and hardware checks still needed.
+
 ## Explicit gaps
 
 - **Billing** stays undecided. Self-hosted access is development-only. Release builds retain the free demo. There are no Play products, release signing credentials or store listing.
@@ -59,14 +75,14 @@ The [rebuild in #83](https://github.com/we-promise/swift-sure/pull/83) establish
 Run this manually when another comparison is wanted. The tool is read-only. It does not change a pin, create issues, translate code or publish changes.
 
 ```sh
-./scripts/compare-swift
+./scripts/compare-swift --verify-baseline --check
 ./scripts/compare-swift --repo ../swift-sure --head origin/main --json
 ./scripts/compare-swift --repo ../swift-sure --head origin/main --verify-baseline --check
 ```
 
 Without a checkout the tool creates a temporary bare clone of Swift’s main branch. With `--repo` it never fetches, so the comparison is only as current as the named local ref. A complete first-parent history is required. Default output includes merge and squash PR numbers when present in commit subjects, direct commits and likely Android review areas. JSON also includes all changed paths. With `--check`, status 0 means no commits since the baseline, 1 means there is work to review, and 2 means the comparison could not be made.
 
-With `--verify-baseline`, the tool also reads the **pinned** commit from a local clone, checks Swift’s documented Sure revision, and compares the 55 shared JSON fixtures byte for byte. This excludes FinanceKit and push fixtures whose operations have no supported Android equivalent. A missing, extra or changed shared fixture or a mismatched server pin makes the check fail with status 2. Changes after the pin still appear separately. Keep the pinned commit and its blobs locally available for this check.
+With `--verify-baseline`, the tool also reads the **pinned** commit from the selected or temporary clone, checks Swift’s documented Sure revision, and compares the 55 shared JSON fixtures byte for byte. This excludes FinanceKit and push fixtures whose operations have no supported Android equivalent. A missing, extra or changed shared fixture or a mismatched server pin makes the check fail with status 2. Changes after the pin still appear separately. An offline checkout needs the pinned commit and its blobs. If they are missing, omit `--repo` and `--head` for a one-time full clone.
 
 1. Review the change against its first parent, including its tests, product decisions and any OpenAPI pin update. For a stacked merge, examine the complete diff.
 2. Describe the Android behavior or record a specific platform gap here. Update Kotlin and fixtures for changes that apply. Keep server-owned workflows on Sure.

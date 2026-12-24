@@ -56,10 +56,10 @@ The tests use a fake Sure server and an injected watch transport. No personal cr
 ## Compare with Swift
 
 ```sh
-./scripts/compare-swift --repo ../swift-sure --head origin/main --verify-baseline --check
+./scripts/compare-swift --verify-baseline --check
 ```
 
-This local comparison uses the refs already present in the Swift checkout. It verifies the pinned Sure revision and the shared API fixtures before reporting changes on Swift’s main branch. Running `./scripts/compare-swift` without `--repo` performs a single read-only comparison against GitHub. Add `--json` for each change’s full file list. The tool suggests areas to review. It does not modify either repository or schedule a job. See [how to review a new merge](docs/Parity.md#review-a-new-merge).
+This performs one read-only comparison against GitHub in a temporary clone. It verifies the pinned Sure revision and shared API fixtures before reporting changes on Swift’s main branch. For an offline comparison, add `--repo ../swift-sure --head origin/main` with a complete, up-to-date checkout. Add `--json` for each change’s full file list. The tool suggests areas to review. It does not modify either repository or schedule a job. See [how to review a new merge](docs/Parity.md#review-a-new-merge).
 
 ## Repository
 
