@@ -73,13 +73,19 @@ data class Money(@Serializable(with = DecimalCodec::class) val amount: BigDecima
             return Money(units.toBigDecimal().divide(denominator(code).toBigDecimal()), code)
         }
 
+        fun recorded(value: BigDecimal, currency: String): Money {
+            validInput(value.scale() in -24..24 && value.precision() <= 32 && currency in supported)
+            val units = value * denominator(currency).toBigDecimal()
+            validInput(units.stripTrailingZeros().scale() <= 0 && units.abs() <= Long.MAX_VALUE.toBigDecimal())
+            return Money(value, currency)
+        }
+
         fun entered(raw: String, currency: String): Money {
             val normalized = raw.trim().replace(',', '.')
             validInput(normalized.length <= 32 && normalized.matches(Regex("""[0-9]+(\.[0-9]+)?""")))
             val value = normalized.toBigDecimal()
-            val units = value * denominator(currency).toBigDecimal()
-            validInput(value.signum() > 0 && units.stripTrailingZeros().scale() <= 0 && units <= Long.MAX_VALUE.toBigDecimal())
-            return Money(value, currency)
+            validInput(value.signum() > 0)
+            return recorded(value, currency)
         }
     }
 }

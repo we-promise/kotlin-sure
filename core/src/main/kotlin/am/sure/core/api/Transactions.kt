@@ -89,10 +89,7 @@ class Transactions internal constructor(private val auth: Authorized) {
         val target = merchant.logo?.toHttpUrlOrNull() ?: return null
         val canonical = auth.server.url("api/v1/merchants/${merchant.id.uuid()}/logo")
         if (!auth.server.owns(target) || target.encodedPath != canonical.encodedPath) return null
-        val answer = auth.transport.binary(CallSpec(
-            target, authorization = auth.header(), accept = "image/*", limit = 5L * 1024 * 1024
-        ))
-        auth.downloads.current()
+        val answer = auth.binary(target, accept = "image/*", limit = 5L * 1024 * 1024)
         return answer.bytes.takeIf { answer.status == 200 && answer.type.startsWith("image/", true) }
     }
 }

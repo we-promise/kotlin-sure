@@ -41,7 +41,7 @@ class SureClient internal constructor(internal val auth: Authorized, verified: L
 
     suspend fun acknowledge(id: String) {
         auth.request("insights/${id.uuid()}/acknowledge", Method.PATCH, expected = setOf(204))
-        auth.downloads.invalidate("insights")
+        auth.downloads.revise<List<Insight>>("insights") { list -> list.filterNot { it.id == id } }
     }
 
     suspend fun budget(): Read<Budget?> = auth.downloads.read("budget") { auth.budget() }

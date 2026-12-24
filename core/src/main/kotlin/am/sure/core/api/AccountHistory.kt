@@ -35,16 +35,17 @@ suspend fun SureClient.valuations(accountId: String): List<Valuation> =
     }.map { it.record(accountId) }.sortedByDescending { it.date }
 
 suspend fun SureClient.saveValue(
-    accountId: String, date: LocalDate, value: BigDecimal, notes: String, id: String? = null,
+    account: Account, date: LocalDate, value: BigDecimal, notes: String, id: String? = null,
 ): Valuation {
-    validInput(value.precision() <= 32 && value.scale() in -24..24)
+    val accountId = account.id
+    Money.recorded(value, account.balance.currency)
     val fields = ValueFields(if (id == null) accountId.uuid() else null, date.toString(), JsonPrimitive(value),
         notes.trim().takeIf { it.isNotEmpty() || id != null })
     val payload = wire.encodeToString(ValueBody(fields))
     val response = if (id == null) auth.request("valuations", Method.POST, body = payload, expected = setOf(200, 201))
         else auth.request("valuations/${id.uuid()}", Method.PATCH, body = payload)
     val result = decode<ValueDTO>(response).record(accountId)
-    requireData(id == null || result.id == id)
+    requireData((id == null || result.id == id) && result.currency == account.balance.currency)
     auth.downloads.invalidate("accounts", "balance_sheet")
     return result
 }

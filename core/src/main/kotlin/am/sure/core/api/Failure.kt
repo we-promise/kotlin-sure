@@ -10,7 +10,7 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
 enum class Problem {
-    Address, Paused, Offline, Timeout, Dns, Refused, Certificate, Gateway,
+    Address, Paused, Offline, Timeout, Dns, Refused, Certificate, Gateway, Moved,
     SignIn, CodeRequired, Scope, Preview, Unavailable, InvalidInput, Conflict,
     RateLimited, Server, Malformed, Storage, Pending, TooLarge, InviteRequired,
     Browser, AccountLink, StaleSession;
@@ -40,6 +40,8 @@ internal inline fun <T> decoded(block: () -> T): T = try {
     throw error
 } catch (error: Failure) {
     throw error
+} catch (_: java.nio.charset.CharacterCodingException) {
+    throw Failure(Problem.Malformed)
 } catch (_: IllegalArgumentException) {
     throw Failure(Problem.Malformed)
 } catch (_: java.time.DateTimeException) {

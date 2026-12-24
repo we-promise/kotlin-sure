@@ -133,7 +133,7 @@ private fun ValueEditor(model: SureModel, client: SureClient, account: Account, 
         action.Feedback()
         MainButton("Save", !action.busy && amount.isNotBlank()) {
             action.submit({
-                client.saveValue(account.id, enteredDate(date), enteredDecimal(amount, signed = true), notes, saved?.id)
+                client.saveValue(account, enteredDate(date), enteredDecimal(amount, signed = true), notes, saved?.id)
             }) { close(); model.refresh() }
         }
     }

@@ -36,7 +36,7 @@ class Exports internal constructor(private val auth: Authorized) {
 
     suspend fun download(id: String): ByteArray {
         val url = auth.server.url("api/v1/family_exports/${id.uuid()}/download")
-        val redirect = auth.transport.binary(CallSpec(url, authorization = auth.header()))
+        val redirect = auth.binary(url)
         if (redirect.status != 302) throw apiFailure(redirect.status, "", "family_exports")
         val target = redirect.location?.takeIf { it.isNotBlank() }?.let { url.resolve(it) }
             ?: throw Failure(Problem.Malformed)
@@ -45,7 +45,7 @@ class Exports internal constructor(private val auth: Authorized) {
         }
         auth.downloads.current()
         // The file host receives no API key, bearer token, cookie or follow-up redirects.
-        val file = auth.transport.binary(CallSpec(target, accept = "*/*", limit = 64L * 1024 * 1024))
+        val file = auth.transport.file(auth.server, target)
         auth.downloads.current()
         if (file.status != 200) throw apiFailure(file.status, "", "family_exports")
         if (file.type.contains("html", true)) throw Failure(Problem.Gateway)

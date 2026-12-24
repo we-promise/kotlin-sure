@@ -146,5 +146,7 @@ class FinanceTest {
         fake.reply(response(status = 204))
         client.acknowledge(items.first().id)
         assertEquals(Method.PATCH, fake.calls.last().method)
+        fake.offline()
+        assertEquals(items.drop(1), client.insights().value)
     }
 }

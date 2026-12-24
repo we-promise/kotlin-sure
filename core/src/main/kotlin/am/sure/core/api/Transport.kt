@@ -24,7 +24,10 @@ class CallSpec(
     val accept: String = "application/json",
     val contentType: String = "application/json",
     val limit: Long = 16L * 1024 * 1024,
-)
+) {
+    // The pinned X-Sure-Client enum has no native Kotlin category. Neither Swift nor Flutter is accurate.
+    val clientCategory get() = if (authorization != null) "other" else null
+}
 
 class Answer(
     val status: Int,
@@ -33,6 +36,17 @@ class Answer(
     val location: String? = null,
 ) {
     fun text() = decoded { bytes.decodeToString(throwOnInvalidSequence = true) }
+
+    fun rejectInterception() {
+        if (status == 407) throw Failure(Problem.Gateway)
+        if (status in 200..299 || status == 401 || status == 403) {
+            val content = type.substringBefore(';').trim().lowercase()
+            if (content == "text/html" || content == "application/xhtml+xml" ||
+                (type.startsWith("application/json", true) && bytes.firstOrNull { it > 32 } == '<'.code.toByte())) {
+                throw Failure(Problem.Gateway)
+            }
+        }
+    }
 }
 
 fun interface Exchange {
@@ -58,7 +72,10 @@ internal class HttpExchange : Exchange {
             .method(spec.method.name, body)
             .header("Accept", spec.accept)
             .header("Cache-Control", "no-store")
-            .apply { spec.authorization?.let { (key, value) -> header(key, value) } }
+            .apply {
+                spec.authorization?.let { (key, value) -> header(key, value) }
+                spec.clientCategory?.let { header("X-Sure-Client", it) }
+            }
             .build()
         val call = client.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
@@ -103,29 +120,62 @@ internal class Transport(
         oauth: Boolean = false,
         form: Boolean = false,
     ): String {
-        var target = server.url(if (oauth) route else "api/v1/$route", query)
-        repeat(5) {
-            currentCoroutineContext().ensureActive()
-            if (!server.owns(target)) throw Failure(Problem.Gateway)
-            access.check(target)
-            val type = if (form) "application/x-www-form-urlencoded" else "application/json"
-            val answer = exchange.execute(CallSpec(target, method, body, authorization, contentType = type))
-            if (answer.status in setOf(301, 302, 303, 307, 308) && method == Method.GET) {
-                target = answer.location?.let { target.resolve(it) } ?: throw Failure(Problem.Gateway)
-                return@repeat
-            }
-            val content = answer.text()
-            if (answer.type.contains("html", true) || content.trimStart().startsWith("<")) {
-                throw Failure(Problem.Gateway)
-            }
-            if (answer.status !in expected) throw apiFailure(answer.status, content, route)
-            return content
+        val target = server.url(if (oauth) route else "api/v1/$route", query)
+        val type = if (form) "application/x-www-form-urlencoded" else "application/json"
+        val answer = follow(server, CallSpec(target, method, body, authorization, contentType = type))
+            ?: throw Failure(Problem.Gateway)
+        answer.rejectInterception()
+        if (answer.status !in expected) throw apiFailure(answer.status, answer.text(), route)
+        return answer.text()
+    }
+
+    /** A missing provider route is compatible with password sign-in. Only use the home page on a
+     * listing error or redirect loop. Never retry a cross-origin redirect or a sign-in gateway. */
+    suspend fun providerListing(server: Server): String? {
+        val listing = follow(server, CallSpec(server.url("api/v1/auth/sso_providers")))
+        if (listing != null) {
+            listing.rejectInterception()
+            if (listing.status == 200) return listing.text()
+            if (listing.status < 500) return null
         }
-        throw Failure(Problem.Gateway)
+        val home = follow(server, CallSpec(server.base, accept = "text/html"))
+            ?: throw Failure(Problem.Gateway)
+        if (home.status == 407) throw Failure(Problem.Gateway)
+        if (home.status >= 500) throw Failure(Problem.Server)
+        return null
+    }
+
+    private suspend fun follow(server: Server, initial: CallSpec): Answer? {
+        var current = initial
+        repeat(5) {
+            val answer = binary(current)
+            if (answer.status !in 300..399 || answer.status == 304) return answer
+            val source = current.url
+            val next = answer.location?.let { source.resolve(it) } ?: throw Failure(Problem.Gateway)
+            if (next.host != source.host && next.encodedPath == source.encodedPath && next.encodedQuery == source.encodedQuery) {
+                throw Failure(Problem.Moved)
+            }
+            if (!server.owns(next) || initial.method != Method.GET ||
+                answer.status !in setOf(301, 302, 303, 307, 308)) throw Failure(Problem.Gateway)
+            current = CallSpec(next, authorization = initial.authorization, accept = initial.accept)
+        }
+        return null
     }
 
     suspend fun binary(call: CallSpec): Answer {
+        currentCoroutineContext().ensureActive()
         access.check(call.url)
         return exchange.execute(call)
+    }
+
+    /** A signed export may be served by a separate object store. Gate the verified Sure server
+     * again and construct a credential-free request. No redirects or authorization retries. */
+    suspend fun file(server: Server, target: HttpUrl): Answer {
+        currentCoroutineContext().ensureActive()
+        access.check(server.base)
+        if (!target.isHttps || target.username.isNotEmpty() || target.password.isNotEmpty() || target.fragment != null) {
+            throw Failure(Problem.Gateway)
+        }
+        return exchange.execute(CallSpec(target, accept = "*/*", limit = 64L * 1024 * 1024))
     }
 }

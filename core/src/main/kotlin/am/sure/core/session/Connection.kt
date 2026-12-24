@@ -67,7 +67,7 @@ class Connection(
     suspend fun probe(server: Server): List<Provider> {
         for (attempt in 1..2) {
             try {
-                val data = transport.send(server, "auth/sso_providers")
+                val data = transport.providerListing(server) ?: return emptyList()
                 return decode<Providers>(data).providers.onEach {
                     requireData(it.name.matches(Regex("[a-zA-Z0-9_-]{1,128}")) && it.label.isNotBlank())
                 }
@@ -118,8 +118,12 @@ class Connection(
         return commitLock.withLock {
             currentCoroutineContext().ensureActive()
             if (ticket != attempt) throw Failure(Problem.StaleSession)
-            storage.clearDownloads()
+            // Commit first so failed storage never erases a working session’s offline data.
+            device.device_id
             persist(candidate)
+            try { storage.clearDownloads() } catch (_: Failure) {
+                // New session IDs cannot read a previous identity’s cache. Logout retries cleanup.
+            }
             client(server, candidate, accounts)
         }
     }

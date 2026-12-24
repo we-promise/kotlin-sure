@@ -17,8 +17,10 @@ internal fun id(number: Int) = "00000000-0000-4000-8000-" + number.toString().pa
 
 internal class Memory : PrivateStorage {
     val values = mutableMapOf<String, ByteArray>()
+    var refuseSession = false
     override fun read(key: String) = values[key]
     override fun replace(key: String, bytes: ByteArray?) {
+        if (key == "session" && refuseSession) throw Failure(Problem.Storage)
         if (bytes == null) values.remove(key) else values[key] = bytes
     }
     override fun clearDownloads(groups: Set<String>) {

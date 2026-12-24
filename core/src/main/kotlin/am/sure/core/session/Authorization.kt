@@ -47,11 +47,18 @@ internal class Authorized(
     private val install: String,
 ) {
     private val rotation = Mutex()
-    val usesApiKey: Boolean get() = credentials().key
+    val usesApiKey: Boolean = credentials().key
+    private var expired: Credentials? = null
 
-    fun header(): Pair<String, String> {
-        downloads.current()
-        return credentials().header()
+    suspend fun binary(url: okhttp3.HttpUrl, accept: String = "application/json",
+                       limit: Long = 16L * 1024 * 1024): Answer {
+        if (!server.owns(url)) throw Failure(Problem.Gateway)
+        return authorized { auth ->
+            val answer = transport.binary(CallSpec(url, authorization = auth.header(), accept = accept, limit = limit))
+            answer.rejectInterception()
+            if (answer.status == 401) throw Failure(Problem.SignIn)
+            answer
+        }
     }
 
     suspend fun request(
@@ -60,12 +67,16 @@ internal class Authorized(
         query: Query = emptyList(),
         body: String? = null,
         expected: Set<Int> = setOf(200),
-    ): String {
+    ): String = authorized { auth ->
+        transport.send(server, route, method, query, body, auth.header(), expected)
+    }
+
+    private suspend fun <T> authorized(operation: suspend (Credentials) -> T): T {
         downloads.current()
         val sent = credentials()
-        suspend fun send(auth: Credentials): String {
+        suspend fun send(auth: Credentials): T {
             downloads.current()
-            val response = transport.send(server, route, method, query, body, auth.header(), expected)
+            val response = operation(auth)
             downloads.current()
             return response
         }
@@ -76,13 +87,19 @@ internal class Authorized(
             val next = rotation.withLock {
                 downloads.current()
                 if (credentials() !== sent) return@withLock credentials()
-                val rotated = if (sent.clientId == null) {
-                    val payload = wire.encodeToString(RefreshBody(sent.refresh, Install(install)))
-                    transport.send(server, "auth/refresh", Method.POST, body = payload)
-                } else {
-                    val encoded = form("grant_type" to "refresh_token", "refresh_token" to sent.refresh,
-                        "client_id" to sent.clientId)
-                    transport.send(server, "oauth/token", Method.POST, body = encoded, oauth = true, form = true)
+                if (expired === sent) throw failure
+                val rotated = try {
+                    if (sent.clientId == null) {
+                        val payload = wire.encodeToString(RefreshBody(sent.refresh, Install(install)))
+                        transport.send(server, "auth/refresh", Method.POST, body = payload)
+                    } else {
+                        val encoded = form("grant_type" to "refresh_token", "refresh_token" to sent.refresh,
+                            "client_id" to sent.clientId)
+                        transport.send(server, "oauth/token", Method.POST, body = encoded, oauth = true, form = true)
+                    }
+                } catch (error: Failure) {
+                    if (error.problem == Problem.SignIn) expired = sent
+                    throw error
                 }
                 val updated = sent.rotate(decode<Tokens>(rotated))
                 downloads.lock.withLock {
