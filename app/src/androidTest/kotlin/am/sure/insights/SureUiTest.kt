@@ -4,7 +4,7 @@ import am.sure.core.api.*
 import am.sure.core.domain.*
 import am.sure.core.session.*
 import am.sure.insights.design.SureTheme
-import am.sure.insights.platform.AndroidDocuments
+import am.sure.insights.platform.*
 import am.sure.insights.ui.*
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
@@ -33,6 +33,11 @@ class SureUiTest {
     private val server = TestServer(instrumentation.context.assets)
     private val clock = Clock.fixed(Instant.parse("2024-02-15T15:00:00Z"), ZoneOffset.UTC)
     private lateinit var model: SureModel
+    private val icons = object : LauncherIcons {
+        var value = LauncherIcon.Sure
+        override fun current() = value
+        override fun select(icon: LauncherIcon) { value = icon }
+    }
     @Volatile private var entitled = true
 
     private fun launch() {
@@ -48,7 +53,7 @@ class SureUiTest {
             host.enableEdgeToEdge()
             host.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             model = ViewModelProvider(host, viewModelFactory {
-                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver)) }
+                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver), icons) }
             })[SureModel::class.java]
         }
         ui.setContent { SureTheme { SureApp(model) } }
@@ -185,6 +190,9 @@ class SureUiTest {
         await("Appearance").performScrollTo().performClick()
         tap("Hide amounts")
         ui.runOnIdle { assertTrue(model.privacy) }
+        tap("Forest")
+        ui.waitUntil(5_000) { icons.value == LauncherIcon.Forest }
+        ui.onNodeWithText("Forest").assertIsSelected()
         icon("Back")
         await("Log out").performScrollTo().performClick()
         await("Log out?")
@@ -198,7 +206,9 @@ class SureUiTest {
     @Test fun releasePolicyStopsBeforeCredentials() {
         entitled = false
         launch()
+        capture("welcome")
         tap("Get started")
+        capture("choice")
         await("My Sure server").assertIsNotEnabled()
         await("On this device").assertIsNotEnabled()
         await("Try the demo").assertIsEnabled()
@@ -220,6 +230,80 @@ class SureUiTest {
         tap("Open Sure")
         await("Net worth")
         assertEquals("https://sure.example:8443/our%20home", model.client!!.server.address)
+    }
+
+    @Test fun insightsReturnOnFailureAndChartZoomResets() {
+        demo()
+        val first = model.insights.value!!.first()
+        val size = model.insights.value!!.size
+        server.rejectAcknowledgment = true
+        tap("Dismiss")
+        await("Check the details and try again.")
+        ui.runOnIdle { assertEquals(size, model.insights.value!!.size) }
+        ui.onNodeWithContentDescription(first.title).assertExists()
+        server.rejectAcknowledgment = false
+        tap("Try again")
+        ui.waitUntil(5_000) { model.insights.value!!.size == size - 1 }
+        ui.onNodeWithContentDescription(first.title).assertDoesNotExist()
+        tap("Explore")
+        await("Fit to screen").assertIsNotEnabled()
+        capture("flow")
+        tap("Zoom in")
+        await("150%")
+        tap("Fit to screen")
+        await("100%")
+        server.offline = true
+        icon("Back")
+        icon("Refresh")
+        await("Offline")
+        ui.waitUntil(5_000) { model.resources.none { it.loading } }
+        ui.runOnIdle { assertEquals(size - 1, model.insights.value!!.size) }
+    }
+
+    @Test fun moreSectionsDistinguishEmptyReadsFromErrors() {
+        demo()
+        val pages = listOf(
+            "Bills" to "No monthly bills tracked yet.",
+            "Investments" to "No trades in the last year.",
+            "Rules" to "No rules set up on Sure.",
+            "Sync status" to "No syncs yet.",
+            "Tags" to "No tags yet.",
+            "Transfers" to "No transfers here.",
+            "Imports" to "No imports yet.",
+            "Exports" to "No exports yet.",
+            "Settings" to "Appearance",
+        )
+        pages.forEach { (section, expected) ->
+            tap("More")
+            tap(section)
+            await(expected)
+            ui.onNodeWithText("Sure sent an unexpected response. Check the server version.").assertDoesNotExist()
+        }
+        tap("Appearance")
+        await("App icon")
+        capture("appearance")
+        icon("Back")
+        tap("Privacy")
+        await("Usage analytics")
+    }
+
+    @Test fun launcherAlwaysHasExactlyOneActiveIcon() {
+        val context = instrumentation.targetContext
+        val launcher = AndroidLauncherIcons(context)
+        val original = launcher.current()
+        val query = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(context.packageName)
+        try {
+            for (icon in listOf(LauncherIcon.Ocean, LauncherIcon.Paper, LauncherIcon.Sure)) {
+                launcher.select(icon)
+                assertEquals(icon, launcher.current())
+                val activities = context.packageManager.queryIntentActivities(query, 0)
+                assertEquals(1, activities.size)
+                assertTrue(activities.single().activityInfo.name.endsWith(".${icon.name}"))
+            }
+        } finally {
+            launcher.select(original)
+        }
     }
 
     @Test fun offlineDoesNotClearIdentity() {

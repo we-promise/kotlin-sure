@@ -1,0 +1,10 @@
+<resources>
+    <color name="launcher_sure">#d9fae5</color>
+    <color name="launcher_night">#102215</color>
+    <color name="launcher_paper">#ffffff</color>
+    <color name="launcher_forest">#71b455</color>
+    <color name="launcher_mono">#242729</color>
+    <color name="launcher_ocean">#ddedff</color>
+    <color name="launcher_sunset">#ffe9da</color>
+    <color name="launcher_lilac">#efe6ff</color>
+</resources>

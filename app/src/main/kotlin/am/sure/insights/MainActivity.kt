@@ -17,7 +17,10 @@ class MainActivity : ComponentActivity() {
     private val model by viewModels<SureModel> {
         viewModelFactory {
             initializer {
-                SureModel(services.connection, services.localChats, services.browser, services.vault, services.clock, services.documents)
+                SureModel(
+                    services.connection, services.localChats, services.browser, services.vault,
+                    services.clock, services.documents, services.icons,
+                )
             }
         }
     }

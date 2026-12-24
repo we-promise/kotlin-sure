@@ -28,6 +28,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var sent = false
     @Volatile var savedName: String? = null
     @Volatile var rejected = false
+    @Volatile var rejectAcknowledgment = false
 
     private fun fixture(name: String) = assets.open("fixtures/$name.json").bufferedReader().use { it.readText() }
         .replace("2026-08-27", "2024-02-15").replace("2026-08-25", "2024-02-13").replace("2026-08-24", "2024-02-12")
@@ -104,7 +105,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
             path == "budget_categories" -> json(fixture("budget-categories-page-$page"))
             path.startsWith("budget_categories/") -> json(fixture(if (path.endsWith("611")) "budget-category-groceries-detail" else "budget-category-housing-detail"))
             path == "insights" -> json(fixture("insights-success"))
-            path.startsWith("insights/") -> json("", 204)
+            path.startsWith("insights/") -> if (rejectAcknowledgment) json(fixture("error-validation"), 422) else json("", 204)
             path == "chats" && spec.method == Method.POST -> json(fixture("chat-empty"), 201)
             path == "chats" -> json(fixture("chats-page-$page"))
             path.endsWith("/messages") -> { sent = true; json(fixture("chat-message-submission"), 201) }

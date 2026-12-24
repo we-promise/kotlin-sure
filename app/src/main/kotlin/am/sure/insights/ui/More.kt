@@ -150,6 +150,7 @@ fun SettingsDetail(model: SureModel, client: SureClient, page: SettingsPage) {
                 SettingsPage.Appearance -> {
                     Panel { SwitchLine("Hide amounts", model.privacy, model::hideAmounts) }
                     Caption("Obscures amounts on screen. TalkBack can still read them.")
+                    IconPicker(model.icons)
                 }
                 SettingsPage.Privacy -> {
                     Panel {

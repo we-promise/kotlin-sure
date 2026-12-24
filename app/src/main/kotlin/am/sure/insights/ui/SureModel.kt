@@ -36,6 +36,7 @@ class SureModel(
     private val storage: PrivateStorage,
     val clock: Clock,
     val documents: am.sure.insights.platform.DocumentAccess,
+    val icons: am.sure.insights.platform.LauncherIcons,
 ) : ViewModel() {
     var step by mutableStateOf(Step.Launch)
         private set
