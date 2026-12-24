@@ -13,8 +13,6 @@ internal suspend fun Authorized.budget(): Budget? {
     requireData(current.size <= 1)
     val budget = current.singleOrNull() ?: return null
     val id = budget.id.uuid()
-    val detail = decode<BudgetDetail>(request("budgets/$id"))
-    requireData(detail.id.uuid() == id && detail.currency == budget.currency)
     Money.minor(0, budget.currency)
     val summaries = pages<CategorySummary>(id = { it.id }) {
         val query = pageQuery(it) + ("budget_id" to id)
@@ -30,11 +28,19 @@ internal suspend fun Authorized.budget(): Budget? {
         BudgetLine(line.category.record(), Money.minor(abs(line.actual_spending_cents), line.currency),
             Money.minor(abs(line.display_budgeted_spending_cents), line.currency))
     }
+    val start = budget.start_date.date()
+    val end = budget.end_date.date()
+    requireData(end >= start)
+    return Budget(id, budget.name, start, end, budget.currency, categories)
+}
+
+suspend fun SureClient.budgetOverview(budget: Budget): BudgetOverview {
+    val detail = decode<BudgetDetail>(auth.request("budgets/${budget.id.uuid()}"))
+    requireData(detail.id.uuid() == budget.id && detail.currency == budget.currency)
     fun money(units: Long?) = units?.let { Money.minor(it, budget.currency) }
-    return Budget(id, budget.name, budget.start_date.date(), budget.end_date.date(),
-        money(detail.expected_income_cents), money(detail.actual_income_cents),
+    return BudgetOverview(budget.id, money(detail.expected_income_cents), money(detail.actual_income_cents),
         money(detail.budgeted_spending_cents), money(detail.actual_spending_cents),
-        money(detail.available_to_allocate_cents), categories)
+        money(detail.available_to_allocate_cents))
 }
 
 @Serializable private class Budgets(val budgets: List<BudgetDTO>, val pagination: Page)

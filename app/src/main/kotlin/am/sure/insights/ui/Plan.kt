@@ -2,6 +2,7 @@ package am.sure.insights.ui
 
 import am.sure.core.domain.Budget
 import am.sure.core.domain.BudgetLine
+import am.sure.core.domain.BudgetOverview
 import am.sure.core.domain.Money
 import am.sure.insights.design.*
 import androidx.compose.foundation.layout.*
@@ -22,11 +23,11 @@ fun Plan(model: SureModel) {
                 if (budget == null) Caption("No budget for this month.")
                 else if (LocalWide.current) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Column(Modifier.weight(.93f), verticalArrangement = Arrangement.spacedBy(16.dp)) { Overview(budget) }
+                        Column(Modifier.weight(.93f), verticalArrangement = Arrangement.spacedBy(16.dp)) { Overview(budget, model.budgetOverview) }
                         Column(Modifier.weight(1.07f)) { Categories(budget.categories) }
                     }
                 } else {
-                    Overview(budget)
+                    Overview(budget, model.budgetOverview)
                     Categories(budget.categories)
                 }
             }
@@ -35,7 +36,7 @@ fun Plan(model: SureModel) {
 }
 
 @Composable
-private fun Overview(budget: Budget) {
+private fun Overview(budget: Budget, whole: BudgetOverview?) {
     val lines = budget.categories
     val unit = lines.firstOrNull()?.spent?.currency
     if (unit != null && lines.all { it.spent.currency == unit && it.limit.currency == unit }) {
@@ -49,8 +50,9 @@ private fun Overview(budget: Budget) {
             Pace(spent.amount, limit.amount)
         }
     }
-    val facts = listOf("Expected income" to budget.expected, "Actual income" to budget.income,
-        "Budgeted spending" to budget.limit, "Actual spending" to budget.spent, "Left to allocate" to budget.available)
+    if (whole == null || whole.budgetId != budget.id) return
+    val facts = listOf("Expected income" to whole.expected, "Actual income" to whole.income,
+        "Budgeted spending" to whole.limit, "Actual spending" to whole.spent, "Left to allocate" to whole.available)
     if (facts.any { it.second != null }) Panel {
         Heading(budget.name)
         facts.forEach { (label, amount) -> amount?.let { Fact(label, it.show(), amount = true, color =

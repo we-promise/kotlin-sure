@@ -120,6 +120,20 @@ class SureUiTest {
 
     @After fun noUnexpectedRoutes() { assertTrue(server.unmapped.toString(), server.unmapped.isEmpty()) }
 
+    @Test fun planSurvivesAnUnavailableSupplementalMonthAndRecoversOnRefresh() {
+        server.overviewFailed = true
+        demo()
+        tap("Plan")
+        await("By category")
+        await("Groceries")
+        ui.onNodeWithText("Actual income").assertDoesNotExist()
+        assertNull(model.budgetOverview)
+        server.overviewFailed = false
+        icon("Refresh")
+        await("Actual income")
+        ui.runOnIdle { assertEquals(model.budget.value!!.id, model.budgetOverview!!.budgetId) }
+    }
+
     @Test fun navigation() {
         demo()
         capture("home")

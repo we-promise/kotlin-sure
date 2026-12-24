@@ -93,13 +93,19 @@ class FinanceTest {
         val client = fake.signedIn()
         fun summaries() {
             fake.give("budgets-page-1", "budgets-page-2")
-            fake.reply(response("""{"id":"${id(602)}","currency":"USD","available_to_allocate_cents":-100}"""))
             fake.give("budget-categories-page-1", "budget-categories-page-2")
         }
         summaries()
         fake.give("budget-category-groceries-detail", "budget-category-housing-detail")
         val budget = assertNotNull(client.budget().value)
-        assertEquals(Money.minor(-100, "USD"), budget.available)
+        fake.reply(response("""{"id":"${id(602)}","currency":"USD","available_to_allocate_cents":-100}"""))
+        assertEquals(Money.minor(-100, "USD"), client.budgetOverview(budget).available)
+        fake.reply(response("""{"id":"${id(602)}","currency":"JPY"}"""))
+        fails(Problem.Malformed) { client.budgetOverview(budget) }
+        fake.reply(response("{}", 503))
+        fails(Problem.Server) { client.budgetOverview(budget) }
+        fake.offline()
+        assertEquals(budget, client.budget().value)
         assertEquals(listOf("123.45", "699.99"), budget.categories.map { it.spent.amount.toPlainString() })
         summaries()
         fake.give("budget-category-malformed-detail", "budgets-multiple-current", "budgets-malformed", "budgets-no-current")

@@ -91,6 +91,8 @@ class SureModel(
     val recent = Resource<List<Transaction>>()
     val activity = Resource<List<Transaction>>()
     val budget = Resource<Budget?>()
+    var budgetOverview by mutableStateOf<BudgetOverview?>(null)
+        private set
     val insights = Resource<List<Insight>>()
     val summary = Resource<CashFlow>()
     val comparison = Resource<CashFlow>()
@@ -282,6 +284,7 @@ class SureModel(
         acknowledging.clear()
         acknowledgmentErrors.clear()
         importTotal = null
+        budgetOverview = null
         lastTransactionAccount = null
         filters.clear()
         resources.forEach { it.clear() }
@@ -338,12 +341,7 @@ class SureModel(
                 if (reloadLists || activity.data == null) launch {
                     activity.fetch { api.transactions.window(History(day.minusDays(30), day)) }
                 }
-                launch {
-                    budget.fetch { api.budget() }
-                    if (client === api) (budget.failure ?: budget.data?.fallback)?.let {
-                        reporting.record(DiagnosticRecord.budget(it, budget.data != null))
-                    }
-                }
+                launch { refreshBudget(api) }
                 launch {
                     insights.fetch { api.insights() }
                     if (client === api && insights.failure == null) publishInsights()
@@ -364,6 +362,26 @@ class SureModel(
                 step = if (api.server.isDemo && !importFailed) Step.Connected else Step.Ready
                 if (step == Step.Connected) finishedSetup()
             }
+        }
+    }
+
+    private suspend fun refreshBudget(api: SureClient) {
+        budget.fetch { api.budget() }
+        if (client !== api) return
+        val current = budget.value
+        if (current?.id != budgetOverview?.budgetId) budgetOverview = null
+        val problem = budget.failure ?: budget.data?.fallback
+        if (problem != null) {
+            reporting.record(DiagnosticRecord.budget(problem, budget.data != null))
+            if (!problem.permitsOfflineRead) budgetOverview = null
+            return
+        }
+        if (current == null) return
+        try {
+            val result = io { api.budgetOverview(current) }
+            if (client === api && budget.value?.id == result.budgetId) budgetOverview = result
+        } catch (error: Failure) {
+            if (client === api && !error.problem.permitsOfflineRead) budgetOverview = null
         }
     }
 

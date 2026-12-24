@@ -48,7 +48,7 @@ class SureClient internal constructor(internal val auth: Authorized, verified: L
         auth.downloads.revise<List<Insight>>("insights") { list -> list.filterNot { it.id == id } }
     }
 
-    suspend fun budget(): Read<Budget?> = auth.downloads.read("budget") { auth.budget() }
+    suspend fun budget(): Read<Budget?> = auth.downloads.read("budget/categories-v2") { auth.budget() }
 
     suspend fun enableAi(): Boolean =
         decode<AiResponse>(auth.request("auth/enable_ai", Method.PATCH)).user.ai_enabled

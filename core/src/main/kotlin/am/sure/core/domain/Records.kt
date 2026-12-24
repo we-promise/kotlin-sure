@@ -62,8 +62,13 @@ data class History(
 @Serializable
 data class Budget(
     val id: String, val name: String, val from: LocalDate, val to: LocalDate,
-    val expected: Money?, val income: Money?, val limit: Money?, val spent: Money?,
-    val available: Money?, val categories: List<BudgetLine>,
+    val currency: String, val categories: List<BudgetLine>,
+)
+
+/** Supplemental, live figures. A category budget remains complete without this separate response. */
+data class BudgetOverview(
+    val budgetId: String, val expected: Money?, val income: Money?, val limit: Money?,
+    val spent: Money?, val available: Money?,
 )
 
 @Serializable

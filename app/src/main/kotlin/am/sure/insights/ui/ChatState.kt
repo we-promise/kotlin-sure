@@ -163,8 +163,8 @@ internal fun SureModel.localContext() = buildString {
         appendLine("Accounts as of ${it.fetchedAt}:")
         it.value.take(16).forEach { row -> appendLine("${row.name.take(50)} ${amount(row.shownBalance)}") }
     }
-    budget.value?.let { item ->
-        appendLine("Budget ${item.from} to ${item.to}.")
+    budget.value?.let { appendLine("Budget ${it.from} to ${it.to}.") }
+    budgetOverview?.takeIf { it.budgetId == budget.value?.id }?.let { item ->
         item.limit?.let { appendLine("Limit ${amount(it)}") }
         item.spent?.let { appendLine("Spent ${amount(it)}") }
         item.available?.let { appendLine("Available ${amount(it)}") }
