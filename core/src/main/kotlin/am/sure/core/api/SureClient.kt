@@ -70,7 +70,7 @@ private class InsightDTO(
 ) {
     fun record(): Insight {
         requireData(priority in listOf("low", "medium", "high") && status in listOf("active", "read"))
-        return Insight(id.uuid(), title, body, priority, status, generated_at?.instant())
+        return Insight(id.uuid(), title, body, priority, status, generated_at?.instant(), type)
     }
 }
 

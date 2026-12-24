@@ -42,10 +42,10 @@ fun TransfersPage(model: SureModel, client: SureClient) {
     selected?.let { transfer ->
         Sheet(transfer.kind?.prose() ?: "Transfer", { selected = null }) {
             Fact("Status", transfer.status.prose())
-            transfer.amount?.let { Fact("Amount", it.show(), true) }
+            transfer.amount?.let { Fact("Amount", it.show(), amount = true) }
             listOf("From" to transfer.outflow, "To" to transfer.inflow).forEach { (title, side) ->
                 Heading(title)
-                Fact(side.account.name, side.money.show(), true)
+                Fact(side.account.name, side.money.show(), amount = true)
                 Fact(side.name, side.date.shortDate())
             }
             transfer.notes?.let { PrivateText(it) }

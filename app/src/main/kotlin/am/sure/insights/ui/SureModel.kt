@@ -37,6 +37,7 @@ class SureModel(
     val clock: Clock,
     val documents: am.sure.insights.platform.DocumentAccess,
     val icons: am.sure.insights.platform.LauncherIcons,
+    private val watch: WatchSharing,
 ) : ViewModel() {
     var step by mutableStateOf(Step.Launch)
         private set
@@ -59,6 +60,10 @@ class SureModel(
     private val stacks = mutableStateMapOf<Tab, List<Screen>>()
     val stack: List<Screen> get() = stacks[tab].orEmpty()
     var lastTransactionAccount by mutableStateOf<String?>(null)
+        private set
+    var watchStatus by mutableStateOf(WatchStatus())
+        private set
+    var watchBusy by mutableStateOf(false)
         private set
     var privacy by mutableStateOf(false)
         private set
@@ -95,6 +100,8 @@ class SureModel(
     private var setupJob: Job? = null
     private var financeJob: Job? = null
     private var preferenceJob: Job? = null
+    private var watchJob: Job? = null
+    private var watchGeneration = 0L
     private var monthJob: Job? = null
     private var comparisonJob: Job? = null
     private val insightJobs = mutableMapOf<String, Job>()
@@ -111,6 +118,7 @@ class SureModel(
             } catch (_: Failure) { null } else null
             install(current, saved, preview)
         } else {
+            watchUpdate { watch.reconcile() }
             val path = io { storage.read("setupPath")?.firstOrNull()?.toInt() }
             step = when (path) {
                 2 -> if (selfHosted) Step.Address else Step.Choice
@@ -252,6 +260,8 @@ class SureModel(
         chat = ChatState(value.chats, localChats.forSession(value), clock, viewModelScope)
         lastTransactionAccount = saved?.transactionAccount
         if (preview != null) balances.seed(preview)
+        watchStatus = WatchStatus()
+        watchUpdate { watch.reconcile() }
         step = if (saved?.opened == true) Step.Connected else Step.Import
         email = ""
         password = ""
@@ -281,7 +291,10 @@ class SureModel(
                 launch { recent.fetch { api.transactions.window(History.recent(clock)) } }
                 launch { activity.fetch { api.transactions.window(History(day.minusDays(30), day)) } }
                 launch { budget.fetch { api.budget() } }
-                launch { insights.fetch { api.insights() } }
+                launch {
+                    insights.fetch { api.insights() }
+                    if (client === api && insights.failure == null) publishInsights()
+                }
                 launch {
                     val target = month
                     summary.fetch { api.cashFlow(target) }
@@ -310,7 +323,10 @@ class SureModel(
         insightJobs[id] = viewModelScope.launch {
             try {
                 io { api.acknowledge(id) }
-                if (client === api) insights.modify { rows -> rows.filterNot { it.id == id } }
+                if (client === api) {
+                    insights.modify { rows -> rows.filterNot { it.id == id } }
+                    publishInsights()
+                }
             } catch (failure: Failure) {
                 if (client === api) acknowledgmentErrors[id] = failure.problem
             } finally {
@@ -398,7 +414,46 @@ class SureModel(
 
     fun hideAmounts(enabled: Boolean) {
         privacy = enabled
+        publishInsights()
         savePreference { storage.replace("hideAmounts", byteArrayOf(if (enabled) 1 else 0)) }
+    }
+
+    /** Only the confirmation sheet may start a new grant. All other sends check the existing owner. */
+    fun confirmWatchSharing() = publishInsights(confirmed = true)
+
+    private fun publishInsights(confirmed: Boolean = false) {
+        val owner = client?.connectionId ?: return
+        val read = insights.data ?: return
+        val hide = privacy
+        watchUpdate { watch.send(owner, read, hide, confirmed) }
+    }
+
+    fun disableWatchSharing() {
+        val owner = client?.connectionId ?: return
+        watchUpdate { watch.disable(owner) }
+    }
+
+    fun retryWatchSharing() {
+        if (watchStatus.clearing) watchUpdate { watch.reconcile() } else publishInsights()
+    }
+
+    private fun watchUpdate(work: suspend () -> WatchStatus) {
+        val generation = ++watchGeneration
+        val previous = watchJob
+        val owner = client
+        watchBusy = true
+        watchJob = viewModelScope.launch {
+            previous?.join()
+            try {
+                val result = io(work)
+                if (client === owner) watchStatus = result
+            } catch (error: Failure) {
+                if (client === owner && error.problem != Problem.StaleSession)
+                    watchStatus = watchStatus.copy(failed = true)
+            } finally {
+                if (generation == watchGeneration) watchBusy = false
+            }
+        }
     }
 
     private fun savePreference(write: suspend () -> Unit) {
@@ -416,8 +471,10 @@ class SureModel(
     fun logout(delete: Boolean = false) = attempt {
         if (delete) io { client?.deleteAccount() }
         preferenceJob?.join()
+        watchJob?.join()
         resetFinancialState()
         client = null
+        watchStatus = WatchStatus()
         privacy = false
         email = ""
         password = ""
@@ -427,7 +484,11 @@ class SureModel(
         step = Step.Launch
         withContext(NonCancellable + Dispatchers.IO) {
             try { connection.logout() } finally {
-                try { storage.replace("setupPath", null) } finally { storage.replace("hideAmounts", null) }
+                try {
+                    try { storage.replace("setupPath", null) } finally { storage.replace("hideAmounts", null) }
+                } finally {
+                    try { watch.reconcile() } catch (_: Failure) { /* Retry the clear on the next launch. */ }
+                }
             }
         }
         step = Step.Welcome

@@ -70,7 +70,10 @@ data class Budget(
 data class BudgetLine(val category: Label, val spent: Money, val limit: Money)
 
 @Serializable
-data class Insight(val id: String, val title: String, val body: String, val priority: String, val status: String, val date: Instant?)
+data class Insight(
+    val id: String, val title: String, val body: String, val priority: String, val status: String,
+    val date: Instant?, val type: String = "insight",
+)
 
 data class Bank(
     val id: String, val name: String, val linked: Int, val accountIds: Set<String>,

@@ -71,12 +71,12 @@ fun DateField(label: String, value: LocalDate, enabled: Boolean = true, change: 
 }
 
 @Composable
-fun SwitchLine(title: String, checked: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = change)
+fun SwitchLine(title: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = change)
         .heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, Modifier.weight(1f))
-        Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = Ink.text,
+        Switch(checked, null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Ink.text,
             checkedThumbColor = Ink.card, checkedBorderColor = Ink.text))
     }
 }

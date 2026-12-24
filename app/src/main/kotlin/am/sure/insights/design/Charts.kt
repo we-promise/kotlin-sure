@@ -92,7 +92,7 @@ fun TrendPlot(points: List<PlotPoint>, baseline: List<PlotPoint> = emptyList(), 
             }
         }
     }
-    if (inspected != null) visible.forEach { Fact(date.format(it.date), it.value.show(), true) }
+    if (inspected != null) visible.forEach { Fact(date.format(it.date), it.value.show(), amount = true) }
     else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Caption(date.format(points.first().date))
         Caption(date.format(if (baseline.isEmpty()) points.last().date else points.first().date.withDayOfMonth(days)))
@@ -228,7 +228,7 @@ fun FlowDiagram(graph: CashFlow.Graph, expanded: Boolean = false) {
     shown.forEach { i ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Dot(colors[i])
-            Fact(nodes[i].name, nodes[i].value.show(), true)
+            Fact(nodes[i].name, nodes[i].value.show(), amount = true)
         }
     }
 }

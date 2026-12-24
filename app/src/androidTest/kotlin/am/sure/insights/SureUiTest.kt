@@ -38,6 +38,7 @@ class SureUiTest {
         override fun current() = value
         override fun select(icon: LauncherIcon) { value = icon }
     }
+    private val watchPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
     @Volatile private var entitled = true
 
     private fun launch(expected: String = "Get started") {
@@ -47,13 +48,13 @@ class SureUiTest {
             "A reply on this device"
         }
         val local = LocalChats(storage, assistant, clock)
+        val watch = WatchSharing(storage, WatchTransport { watchPackets.add(it) }, clock, { connection.currentId })
         val browser = BrowserAuth { _, _ -> throw Failure(Problem.Browser) }
         ui.runOnUiThread {
             val host = ui.activity
             host.enableEdgeToEdge()
-            host.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             model = ViewModelProvider(host, viewModelFactory {
-                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver), icons) }
+                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver), icons, watch) }
             })[SureModel::class.java]
         }
         ui.setContent { SureTheme { SureApp(model) } }
@@ -331,6 +332,29 @@ class SureUiTest {
         await("Offline")
         ui.waitUntil(5_000) { model.resources.none { it.loading } }
         ui.runOnIdle { assertEquals(size - 1, model.insights.value!!.size) }
+    }
+
+    @Test fun watchSharingIsExplicitAndClearsOnLogout() {
+        demo()
+        tap("More")
+        tap("Settings")
+        tap("Privacy")
+        ui.waitUntil(5_000) { !model.watchBusy }
+        await("Share insights with watches").performScrollTo().assertIsEnabled().performClick()
+        await("Share your insights?")
+        assertTrue(watchPackets.isEmpty())
+        tap("Start sharing")
+        ui.waitUntil(5_000) { model.watchStatus.enabled && !model.watchBusy }
+        assertEquals(2, am.sure.wearlink.FeedCodec.decode(watchPackets.last())!!.records.size)
+        icon("Back")
+        tap("Log out")
+        await("Log out?")
+        ui.onAllNodesWithText("Log out").onLast().performClick()
+        await("Get started")
+        val last = am.sure.wearlink.FeedCodec.decode(watchPackets.last())!!
+        assertFalse(last.sharing)
+        assertTrue(last.records.isEmpty())
+        assertEquals(2, watchPackets.size)
     }
 
     @Test fun moreSectionsDistinguishEmptyReadsFromErrors() {

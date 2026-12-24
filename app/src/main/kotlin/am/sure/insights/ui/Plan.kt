@@ -53,7 +53,7 @@ private fun Overview(budget: Budget) {
         "Budgeted spending" to budget.limit, "Actual spending" to budget.spent, "Left to allocate" to budget.available)
     if (facts.any { it.second != null }) Panel {
         Heading(budget.name)
-        facts.forEach { (label, amount) -> amount?.let { Fact(label, it.show(), true,
+        facts.forEach { (label, amount) -> amount?.let { Fact(label, it.show(), amount = true, color =
             if (it.amount.signum() < 0) Ink.negative else Ink.text) } }
     }
 }

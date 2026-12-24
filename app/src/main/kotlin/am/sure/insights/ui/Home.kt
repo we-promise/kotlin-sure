@@ -70,11 +70,11 @@ private fun Balances(model: SureModel) {
             if ((assets + debt).signum() > 0) Pace(assets, assets + debt)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Dot(Ink.accent)
-                Fact("Assets", sheet.assets.show(), true)
+                Fact("Assets", sheet.assets.show(), amount = true)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Dot(Ink.track)
-                Fact("Debts", sheet.liabilities.show(), true)
+                Fact("Debts", sheet.liabilities.show(), amount = true)
             }
         }
     }
@@ -119,8 +119,7 @@ private fun Spending(model: SureModel) {
                     flow.previousPlot.map { PlotPoint(it.date, it.amount) }, month.lengthOfMonth())
             } else Caption("No spending in either month.")
             RuleLine(0)
-            Fact(previousDates,
-                flow.previousTotal.show(), true)
+            Fact(previousDates, flow.previousTotal.show(), amount = true)
         }
     }
     if (open) Sheet("Spending month", { open = false }) {
@@ -149,10 +148,10 @@ private fun Summary(model: SureModel) {
             }
         }
         model.summary.Show({ model.chooseMonth(month, false) }) {
-            Fact("Income", it.income.show(true), true, Ink.positive)
-            Fact("Spent", it.spending.show(), true)
+            Fact("Income", it.income.show(true), amount = true, color = Ink.positive)
+            Fact("Spent", it.spending.show(), amount = true)
             RuleLine(0)
-            Fact("Left over", it.net.show(), true, if (it.net.amount.signum() < 0) Ink.negative else Ink.text)
+            Fact("Left over", it.net.show(), amount = true, color = if (it.net.amount.signum() < 0) Ink.negative else Ink.text)
             it.savingsRate?.let { rate -> Fact("Savings rate", rate.setScale(1, RoundingMode.HALF_UP).toPlainString() + "%") }
         }
     }

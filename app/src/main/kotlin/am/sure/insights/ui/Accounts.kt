@@ -105,9 +105,9 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
                             PlotPoint(row.date, balance)
                         }
                         TrendPlot(series)
-                        Fact("High", series.maxBy { it.value.amount }.value.show(), true)
-                        Fact("Low", series.minBy { it.value.amount }.value.show(), true)
-                        Fact("Change", (series.last().value - series.first().value).show(true), true)
+                        Fact("High", series.maxBy { it.value.amount }.value.show(), amount = true)
+                        Fact("Low", series.minBy { it.value.amount }.value.show(), amount = true)
+                        Fact("Change", (series.last().value - series.first().value).show(true), amount = true)
                     }
                 }
             }

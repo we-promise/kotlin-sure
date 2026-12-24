@@ -173,7 +173,7 @@ fun MenuRow(
 }
 
 @Composable
-fun Fact(name: String, value: String, amount: Boolean = false, color: Color = Ink.text, modifier: Modifier = Modifier) {
+fun Fact(name: String, value: String, modifier: Modifier = Modifier, amount: Boolean = false, color: Color = Ink.text) {
     if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
         Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Caption(name)

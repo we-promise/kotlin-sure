@@ -148,7 +148,7 @@ fun SettingsDetail(model: SureModel, client: SureClient, page: SettingsPage) {
                 }
                 SettingsPage.Account -> AccountOptions(model, client)
                 SettingsPage.Appearance -> {
-                    Panel { SwitchLine("Hide amounts", model.privacy, model::hideAmounts) }
+                    Panel { SwitchLine("Hide amounts", model.privacy, change = model::hideAmounts) }
                     Caption("Obscures amounts on screen. TalkBack can still read them.")
                     IconPicker(model.icons)
                 }
@@ -160,6 +160,7 @@ fun SettingsDetail(model: SureModel, client: SureClient, page: SettingsPage) {
                     Caption("This build sends no usage analytics or crash reports. Your credentials, saved chats and downloads are encrypted on this device.")
                     Caption("Messages sent to Sure are processed by the server you connected to. Choose an on-device chat to keep the conversation here.")
                     Caption("Files you save outside the app remain after you log out.")
+                    WatchSettings(model)
                 }
                 SettingsPage.Developer -> if (BuildConfig.DEBUG) Panel {
                     Fact("Build", "Debug")

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Sure</string>
+    <string name="insights">Insights</string>
+    <string name="none">No insights yet</string>
+    <string name="enable">On your phone, open Sure and turn on Wear OS sharing in Settings › Privacy.</string>
+    <string name="waiting">Looking for insights…</string>
+    <string name="unavailable">Couldn’t open insights. Check your connection to your phone.</string>
+    <string name="retry">Try again</string>
+    <string name="last_update">Updated %1$s</string>
+    <string name="rest_on_phone">See all insights on your phone</string>
+</resources>

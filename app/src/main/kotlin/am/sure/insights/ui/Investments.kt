@@ -87,9 +87,9 @@ fun HoldingInfo(model: SureModel, client: SureClient, holding: Holding) {
             Panel {
                 Caption(holding.account.name)
                 Text(holding.amount, Modifier.amountPrivacy(), style = MaterialTheme.typography.headlineMedium)
-                Fact("Shares", holding.quantity.stripTrailingZeros().toPlainString(), true)
-                Fact("Price", holding.price, true)
-                holding.averageCost?.let { Fact("Average cost", it, true) }
+                Fact("Shares", holding.quantity.stripTrailingZeros().toPlainString(), amount = true)
+                Fact("Price", holding.price, amount = true)
+                holding.averageCost?.let { Fact("Average cost", it, amount = true) }
                 Fact("As of", holding.date.shortDate())
             }
             Heading("Price · 90 days")
@@ -97,7 +97,7 @@ fun HoldingInfo(model: SureModel, client: SureClient, holding: Holding) {
                 if (prices.isEmpty()) Caption("No prices in the last 90 days.")
                 else Panel {
                     val latest = prices.last()
-                    Fact(latest.date.shortDate(), latest.value.show(), true)
+                    Fact(latest.date.shortDate(), latest.value.show(), amount = true)
                     TrendPlot(prices.map { PlotPoint(it.date, it.value) })
                     if (latest.provisional) Caption("The latest price is provisional.")
                 }
@@ -136,8 +136,8 @@ private fun TradeDetails(model: SureModel, service: Investments, trade: Trade, c
             Fact("Account", trade.account.name)
             trade.security?.let { Fact("Ticker", it.ticker) }
             trade.activity?.let { Fact("Activity", it.prose()) }
-            Fact("Shares", trade.quantity.toPlainString(), true)
-            Fact("Price", trade.price, true)
+            Fact("Shares", trade.quantity.toPlainString(), amount = true)
+            Fact("Price", trade.price, amount = true)
             Fact("Date", trade.date.shortDate())
             trade.category?.let { Fact("Category", it) }
             trade.notes?.let { PrivateText(it) }
@@ -172,7 +172,7 @@ private fun TradeEditor(model: SureModel, service: Investments, accounts: List<A
             }
             if (security == null) Field("Ticker", ticker, !action.busy) { ticker = it }
         } else {
-            Fact(trade.name, trade.amount, true)
+            Fact(trade.name, trade.amount, amount = true)
             Field("Notes", notes, !action.busy, multiline = true) { notes = it }
             SwitchLine("Change trade terms", terms) { terms = it }
         }
@@ -182,7 +182,7 @@ private fun TradeEditor(model: SureModel, service: Investments, accounts: List<A
                 Side.entries.forEach { item -> FilterChip(item == side, { side = item }, { Text(item.name) }) }
             }
             Field("Shares", quantity, !action.busy, KeyboardType.Decimal) { quantity = it }
-            trade?.let { Fact("Current price", it.price, true) }
+            trade?.let { Fact("Current price", it.price, amount = true) }
             Field("Price per share", price, !action.busy, KeyboardType.Decimal) { price = it }
         }
         action.Feedback()

@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "am.sure.insights"
     compileSdk = 36
+    sourceSets.getByName("main").res.directories.add("../brand/res")
     sourceSets.getByName("androidTest").assets.directories.add("../core/src/test/resources")
     defaultConfig {
         applicationId = "am.sure.insights"
@@ -36,6 +37,9 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":wearlink"))
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("com.google.mlkit:genai-prompt:1.0.0")
     val compose = platform("androidx.compose:compose-bom:2026.03.01")
     implementation(compose)

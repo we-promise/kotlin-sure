@@ -167,7 +167,7 @@ private fun BillEditor(model: SureModel, client: SureClient, bill: Bill?, close:
             Picker("Account", account?.name ?: "Choose", accounts, { it.name }) { account = it }
             Field("Amount (${account?.balance?.currency.orEmpty()})", amount, !action.busy, KeyboardType.Decimal) { amount = it }
         } else {
-            Fact(bill.title(), bill.amount.show(), true)
+            Fact(bill.title(), bill.amount.show(), amount = true)
             bill.account?.let { Fact("Account", it.name) }
         }
         Field("Day of month", day, !action.busy, KeyboardType.Number) { day = it }

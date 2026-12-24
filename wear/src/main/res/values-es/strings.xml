@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Sure</string>
+    <string name="insights">Análisis</string>
+    <string name="none">Aún no hay análisis</string>
+    <string name="enable">En Sure en tu teléfono, activa el uso compartido con Wear OS en Ajustes › Privacidad.</string>
+    <string name="waiting">Buscando análisis…</string>
+    <string name="unavailable">No se pudo abrir el análisis. Comprueba la conexión con tu teléfono.</string>
+    <string name="retry">Reintentar</string>
+    <string name="last_update">Actualizado %1$s</string>
+    <string name="rest_on_phone">Consulta el resto en tu teléfono</string>
+</resources>

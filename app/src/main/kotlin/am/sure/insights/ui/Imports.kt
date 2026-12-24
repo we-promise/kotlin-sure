@@ -209,7 +209,7 @@ fun ImportInfo(model: SureModel, client: SureClient, job: ImportJob) {
                             color = if (entry.valid) Ink.text else Ink.negative)
                         entry.name?.let { Text(it) }
                         entry.date?.let { Fact("Date", it) }
-                        entry.amount?.let { Fact("Amount", listOfNotNull(it, entry.currency).joinToString(" "), true) }
+                        entry.amount?.let { Fact("Amount", listOfNotNull(it, entry.currency).joinToString(" "), amount = true) }
                         entry.account?.let { Fact("Account", it) }
                         entry.category?.let { Fact("Category", it) }
                         entry.errors.forEach { PrivateText(it) }

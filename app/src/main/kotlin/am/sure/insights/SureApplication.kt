@@ -18,5 +18,8 @@ class SureApplication : Application() {
     val browser by lazy { AndroidBrowser(this) }
     val access = BackendAccess { BuildConfig.DEVELOPMENT_ACCESS }
     val connection by lazy { Connection(vault, access, Build.VERSION.RELEASE, BuildConfig.VERSION_NAME, clock) }
+    val watch by lazy {
+        am.sure.core.session.WatchSharing(vault, am.sure.insights.platform.WearDataLayer(this), clock, { connection.currentId })
+    }
     val localChats by lazy { LocalChats(vault, OnDeviceAssistant(), clock) }
 }
