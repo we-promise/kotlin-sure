@@ -158,19 +158,19 @@ private fun Summary(model: SureModel) {
 }
 
 @Composable
-fun FlowCard(model: SureModel, expanded: Boolean = false) {
+fun FlowCard(model: SureModel) {
     val flow = model.summary.value ?: return
     Panel {
         TitledActions(title = {
-            Heading(if (expanded) DateTimeFormatter.ofPattern("MMMM yyyy", locale()).format(model.month) else "Cash flow")
+            Heading("Cash flow")
         }) {
-            if (!expanded && flow.graph != null) TextButton(onClick = { model.push(Screen.Flow(model.month)) }) {
+            if (flow.graph != null) TextButton(onClick = { model.push(Screen.Flow(model.month)) }) {
                 Text("Explore", style = MaterialTheme.typography.labelMedium)
             }
         }
         val graph = flow.graph
         if (graph == null) Caption("Cash flow isn’t available for this month.")
-        else FlowDiagram(graph, expanded)
+        else FlowDiagram(graph)
     }
 }
 

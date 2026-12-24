@@ -44,6 +44,18 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
         val root = JSONObject(fixture("cash-flow-success")
             .replace("\"1000.0\"", "\"3800.00\"").replace("\"32.345\"", "\"1240.50\"")
             .replace("\"967.655\"", "\"2559.50\"").replace("\"96.7655\"", "\"67.355\""))
+        val graph = root.getJSONObject("sankey")
+        graph.getJSONArray("nodes").getJSONObject(3).put("percentage", "67.4")
+        fun category(label: String, value: String, percent: String, color: String) {
+            val nodes = graph.getJSONArray("nodes")
+            graph.getJSONArray("links").put(JSONObject()
+                .put("source", 2).put("target", nodes.length()).put("value", value).put("percentage", percent))
+            nodes.put(JSONObject().put("id", "example_" + nodes.length()).put("name", label)
+                .put("kind", "expense").put("value", value).put("percentage", percent).put("color", color))
+        }
+        category("Food", "645.25", "52.0", "#446BDD")
+        category("Furniture", "403.00", "32.5", "#8451D9")
+        category("Books", "192.25", "15.5", "#C65491")
         val comparison = root.getJSONObject("spending_comparison")
         val current = listOf("45", "80", "82", "125.50", "532.65", "546", "546", "650", "724", "734", "747", "984", "994", "1187", "1240.50")
         val baseline = listOf(54, 180, 183, 204, 298, 402, 756, 864, 864, 970, 1134, 1164, 1170, 1230, 1452)

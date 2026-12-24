@@ -19,6 +19,10 @@ data class CashFlow(
 
     @Serializable data class Daily(val date: LocalDate, val amount: Money)
     @Serializable data class Graph(val nodes: List<Node>, val links: List<Link>)
-    @Serializable data class Node(val name: String, val kind: String, val value: Money, val color: String?)
+    @Serializable data class Node(
+        val name: String, val kind: String, val value: Money, val color: String?,
+        // Downloads made before the interactive chart lack the server percentage.
+        val percentage: BigDecimal? = null,
+    )
     @Serializable data class Link(val source: Int, val target: Int, val value: BigDecimal)
 }

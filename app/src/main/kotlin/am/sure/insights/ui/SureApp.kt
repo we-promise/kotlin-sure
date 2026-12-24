@@ -37,7 +37,8 @@ fun SureApp(model: SureModel) {
                 val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 val size = LocalDensity.current.fontScale
                 val split = maxWidth >= (if (size > 1.18f) 760.dp else 600.dp) && maxHeight >= 430.dp && size < 1.65f
-                val rail = maxWidth >= 840.dp || maxWidth >= 640.dp && maxHeight < 500.dp
+                val exploring = model.stack.lastOrNull() is Screen.Flow
+                val rail = !exploring && (maxWidth >= 840.dp || maxWidth >= 640.dp && maxHeight < 500.dp)
                 CompositionLocalProvider(LocalPrivate provides model.privacy, LocalWide provides split,
                     LocalImages provides remember(session) { am.sure.insights.platform.MerchantImages(session.transactions) }) {
                     Row(Modifier.fillMaxSize().imePadding()) {
@@ -50,8 +51,8 @@ fun SureApp(model: SureModel) {
                                 }
                                 ActiveScreen(model, session, current)
                             }
-                            SyncAccessory(model)
-                            if (!rail && !typing) BottomNavigation(model)
+                            if (!exploring) SyncAccessory(model)
+                            if (!exploring && !rail && !typing) BottomNavigation(model)
                         }
                     }
                 }

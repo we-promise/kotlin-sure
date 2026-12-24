@@ -121,6 +121,7 @@ class FinanceTest {
         val flow = client.cashFlow(month).value
         assertEquals("22.345", flow.delta.amount.toPlainString())
         assertEquals(15, flow.comparisonDay)
+        assertEquals("96.8", flow.graph?.nodes?.last()?.percentage?.toPlainString())
         assertEquals(29, flow.previousPlot.size)
         assertEquals(31, flow.previousPlot.last().date.dayOfMonth)
         assertEquals("sankey", fake.calls.last().url.queryParameter("include"))

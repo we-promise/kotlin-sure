@@ -1,15 +1,9 @@
 package am.sure.insights.design
 
-import am.sure.core.domain.CashFlow
 import am.sure.core.domain.Money
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -107,128 +101,4 @@ fun categoryColor(text: String?, default: Color): Color {
 @Composable
 fun Dot(color: Color) {
     Spacer(Modifier.size(8.dp).background(color, CircleShape))
-}
-
-private data class Band(val column: Int, val top: Float, val height: Float)
-
-private fun layout(graph: CashFlow.Graph): List<Band> {
-    val nodes = graph.nodes
-    val levels = IntArray(nodes.size)
-    val edges = graph.links.groupBy { it.source }
-    val pending = IntArray(nodes.size)
-    graph.links.forEach { pending[it.target]++ }
-    val ready = ArrayDeque(nodes.indices.filter { pending[it] == 0 })
-    while (ready.isNotEmpty()) {
-        val i = ready.removeFirst()
-        edges[i].orEmpty().forEach {
-            levels[it.target] = maxOf(levels[it.target], levels[i] + 1)
-            if (--pending[it.target] == 0) ready.add(it.target)
-        }
-    }
-    val columns = nodes.indices.groupBy { levels[it] }
-    val max = columns.values.maxOf { group -> group.sumOf { nodes[it].value.amount } }
-    val output = MutableList(nodes.size) { Band(0, 0f, 0f) }
-    val count = columns.values.maxOf { it.size }
-    val margin = minOf(.045f, .35f / count)
-    val scale = 1 - margin * (count - 1)
-    columns.forEach { (level, members) ->
-        val total = members.sumOf { nodes[it].value.amount }
-        var top = (1 - share(total, max) * scale - margin * (members.size - 1)) * .5f
-        members.forEach {
-            val height = share(nodes[it].value.amount, max) * scale
-            output[it] = Band(level, top, height)
-            top += margin + height
-        }
-    }
-    return output
-}
-
-@Composable
-fun FlowDiagram(graph: CashFlow.Graph, expanded: Boolean = false) {
-    if (graph.nodes.isEmpty()) { Caption("No cash flow in this period."); return }
-    val bands = remember(graph) { layout(graph) }
-    val end = bands.maxOf { it.column }.coerceAtLeast(1)
-    val nodes = graph.nodes
-    val colors = nodes.map {
-        when (it.kind) {
-            "cash_flow" -> Ink.muted
-            "income" -> Color(0xff10a861)
-            "surplus" -> Ink.positive
-            "deficit" -> Ink.negative
-            "invested" -> Color(0xff9878ed)
-            else -> categoryColor(it.color, Color(0xff7991cc))
-        }
-    }
-    val names = nodes.map { it.name + " " + it.value.show() }
-    val space = if (expanded) 330.dp else 160.dp
-    var zoom by remember(graph) { mutableFloatStateOf(1f) }
-    var offset by remember(graph) { mutableStateOf(Offset.Zero) }
-    var area by remember { mutableStateOf(IntSize.Zero) }
-    fun move(factor: Float, pan: Offset) {
-        val scale = (zoom * factor).coerceIn(1f, 5f)
-        val bounds = Offset(area.width * (scale - 1) / 2, area.height * (scale - 1) / 2)
-        val proposed = offset * (scale / zoom) + pan
-        offset = Offset(proposed.x.coerceIn(-bounds.x, bounds.x), proposed.y.coerceIn(-bounds.y, bounds.y))
-        zoom = scale
-    }
-    val gestures = rememberTransformableState { factor, pan, _ -> move(factor, pan) }
-    if (expanded) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ zoom = 1f; offset = Offset.Zero }, enabled = zoom > 1f) { Text("Fit to screen") }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ move(.75f, Offset.Zero) }, enabled = zoom > 1f) {
-                    Text("−", Modifier.semantics { contentDescription = "Zoom out" }, style = MaterialTheme.typography.titleLarge)
-                }
-                Caption("${(zoom * 100).roundToInt()}%")
-                IconButton({ move(1.5f, Offset.Zero) }, enabled = zoom < 5f) {
-                    Text("+", Modifier.semantics { contentDescription = "Zoom in" }, style = MaterialTheme.typography.titleLarge)
-                }
-            }
-        }
-    }
-    val frame = if (expanded) Modifier.clipToBounds().onSizeChanged { area = it; move(1f, Offset.Zero) }
-        .transformable(gestures, canPan = { zoom > 1f }) else Modifier
-    Canvas(Modifier.fillMaxWidth().height(space).then(frame).graphicsLayer {
-        scaleX = zoom
-        scaleY = zoom
-        translationX = offset.x
-        translationY = offset.y
-    }.semantics { contentDescription = names.joinToString(". ") }) {
-        val thickness = 9.dp.toPx()
-        fun x(i: Int) = (size.width - thickness) * bands[i].column / end
-        val incoming = FloatArray(nodes.size)
-        val outgoing = FloatArray(nodes.size)
-        graph.links.forEach { link ->
-            val from = link.source
-            val to = link.target
-            val left = x(from) + thickness
-            val right = x(to)
-            val y0 = size.height * bands[from].top + outgoing[from]
-            val y1 = size.height * bands[to].top + incoming[to]
-            val h = size.height * bands[from].height * share(link.value, nodes[from].value.amount)
-            incoming[to] += h
-            outgoing[from] += h
-            val mid = (left + right) / 2
-            val path = Path().apply {
-                moveTo(left, y0)
-                cubicTo(mid, y0, mid, y1, right, y1)
-                lineTo(right, y1 + h)
-                cubicTo(mid, y1 + h, mid, y0 + h, left, y0 + h)
-                close()
-            }
-            drawPath(path, Brush.horizontalGradient(listOf(colors[from].copy(.24f), colors[to].copy(.33f)), left, right))
-        }
-        bands.forEachIndexed { i, b ->
-            drawRect(colors[i], Offset(x(i), b.top * size.height), androidx.compose.ui.geometry.Size(thickness,
-                (size.height * b.height).coerceAtLeast(1f)))
-        }
-    }
-    val rows = nodes.indices.filter { nodes[it].kind != "cash_flow" }
-    val shown = if (expanded) rows else rows.sortedByDescending { nodes[it].value.amount }.take(4)
-    shown.forEach { i ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Dot(colors[i])
-            Fact(nodes[i].name, nodes[i].value.show(), amount = true)
-        }
-    }
 }

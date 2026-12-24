@@ -91,7 +91,7 @@ internal class GraphDTO(
         }
         val entries = nodes.map {
             requireData(it.kind in kinds && it.id.isNotEmpty() && it.name.isNotEmpty())
-            Node(it.name, it.kind, Money(value(it.value, it.percentage), net.currency), it.color)
+            Node(it.name, it.kind, Money(value(it.value, it.percentage), net.currency), it.color, exactDecimal(it.percentage))
         }
         val incoming = Array(nodes.size) { zero }
         val outgoing = Array(nodes.size) { zero }

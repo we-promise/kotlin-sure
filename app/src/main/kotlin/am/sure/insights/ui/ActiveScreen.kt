@@ -5,6 +5,7 @@ import am.sure.insights.design.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun ActiveScreen(model: SureModel, client: SureClient, screen: Screen?) {
@@ -61,9 +62,13 @@ private fun PushedScreen(model: SureModel, client: SureClient, screen: Screen) {
             is Screen.HistoryList -> ActivityList(model, client, screen)
             is Screen.Editor -> TransactionEditor(model, client, screen)
             is Screen.AccountValues -> AccountValues(model, client, screen.account)
-            is Screen.Flow -> Column {
+            is Screen.Flow -> Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 Header("Cash flow", model::pop)
-                Page { FlowCard(model, expanded = true) }
+                model.summary.Show(model::refresh) { flow ->
+                    val graph = flow.graph
+                    if (graph == null) Caption("Cash flow isn’t available for this month.")
+                    else FlowDiagram(graph, expanded = true)
+                }
             }
             is Screen.Settings -> SettingsDetail(model, client, screen.page)
             is Screen.HoldingInfo -> HoldingInfo(model, client, screen.holding)
