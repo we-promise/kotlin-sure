@@ -42,6 +42,17 @@ class SessionTest {
         assertTrue(fake.calls.all { it.url.host == "demo.sure.am" && it.url.port == 443 })
     }
 
+    @Test fun invalidKeyFormatFailsBeforeAnyRequestOrConnectionChange() = runTest {
+        val fake = Fake()
+        val prior = fake.signedIn()
+        val requests = fake.calls.size
+        for (key in listOf(" ", "sample key", "sample\nvalue", "sample\tvalue")) {
+            fails(Problem.InvalidInput) { fake.connection.apiKey(server, key) }
+        }
+        assertEquals(requests, fake.calls.size)
+        assertEquals(prior.connectionId, fake.connection.currentId)
+    }
+
     @Test fun verificationNeverReusesDownloadedDataAndFailedReplacementKeepsSession() = runTest {
         val fake = Fake()
         val client = fake.signedIn()

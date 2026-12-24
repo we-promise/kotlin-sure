@@ -350,6 +350,50 @@ class SureUiTest {
         ui.onNodeWithContentDescription("A reply on this device").assertExists()
     }
 
+    @Test fun verifyAndReplaceAnApiKeyOnlyOnItsConnectedServer() {
+        launch()
+        tap("Get started")
+        tap("My Sure server")
+        field("Server address", "https://sure.example:8443/our%20home")
+        tap("Connect")
+        field("Email", "sample@example.invalid")
+        field("Password", "sample")
+        tap("Sign in")
+        tap("Open Sure")
+        await("Net worth")
+        val owner = model.client!!
+        val oldDownloads = storage.map.keys.filter { it.startsWith("cache/${owner.connectionId}/") }
+        assertTrue(oldDownloads.isNotEmpty())
+        tap("More")
+        tap("Settings")
+        tap("Server")
+        ui.onNodeWithText("New API key").assertDoesNotExist()
+        tap("API key access")
+        field("New API key", "discard-this-draft")
+        tap("Close API key access")
+        tap("API key access")
+        await("Verify and connect").assertIsNotEnabled()
+        server.rejectKey = true
+        field("New API key", "sample-invalid")
+        tap("Verify and connect")
+        await("Sure didn’t accept these credentials. Sign in again.")
+        assertSame(owner, model.client)
+        assertTrue(storage.map.keys.containsAll(oldDownloads))
+        assertTrue(storage.map.values.none { "sample-invalid" in it.decodeToString() })
+        await("Verify and connect").assertIsNotEnabled()
+        server.rejectKey = false
+        field("New API key", "sample-new")
+        tap("Verify and connect")
+        tap("Open Sure")
+        await("Net worth")
+        val replacement = model.client!!
+        assertTrue(replacement.usesApiKey)
+        assertEquals(owner.server.address, replacement.server.address)
+        assertNotEquals(owner.connectionId, replacement.connectionId)
+        assertFalse(storage.map.keys.any { it in oldDownloads })
+        assertEquals(1, server.requests.count { it == "POST auth/login" })
+    }
+
     @Test fun settingsAndLogout() {
         demo()
         tap("More")

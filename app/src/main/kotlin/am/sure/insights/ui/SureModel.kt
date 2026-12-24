@@ -241,6 +241,15 @@ class SureModel(
         connection.password(it, email, password, code)
     }
     fun key(key: String) = authenticate(ConnectionAction.ApiKey) { connection.apiKey(it, key) }
+    fun replaceWithKey(current: SureClient, value: String) = attempt {
+        if (step != Step.Connected || client !== current || current.server.isDemo || !selfHosted) return@attempt
+        lastCheck = null
+        val candidate = reportConnection(clock, ConnectionAction.ApiKey, false, false, ::recorded) {
+            io { connection.apiKey(current.server, value) }
+        }
+        install(candidate)
+    }
+
     fun signUp(first: String?, last: String?, invite: String?) =
         authenticate(ConnectionAction.Signup) { connection.signUp(it, email, password, first, last, invite) }
 

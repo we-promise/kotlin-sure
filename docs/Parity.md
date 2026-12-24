@@ -22,7 +22,7 @@ Screens below are from Android emulators using fictional records.
 | Bills | Payment matching, manual creation, suggestions, tracking, edits, stop and delete | Monthly payment matching uses Sure transactions. |
 | Investments | Holdings by account, trades over the last year, security facts, 90-day prices, buy and sell entry and changes | Server price and value strings stay opaque. |
 | Other data | Rules and runs, sync status, tags, transfers and rejected transfers, CSV imports, archive restore, export request and download | File and sync-history bounds are described in [Architecture](Architecture.md). |
-| Settings | Server and sign-in replacement, account actions, turn on AI, delete account, amount privacy, eight launcher icons, development information, optional privacy controls, version and logout | No production subscription or diagnostics SDK configuration. |
+| Settings | Server and verified key replacement, account actions, turn on AI, delete account, amount privacy, eight launcher icons, development information, optional privacy controls, version and logout | No production subscription or diagnostics SDK configuration. |
 | Screen sizes | Five-tab navigation, wide list/detail screens, larger text, light and dark appearance, TalkBack labels | Verify on physical foldables and with accessibility services before release. |
 | Offline | Keystore-protected session and complete server reads, actual download age, private chat history, retry and cleanup | No offline financial write queue. |
 | Watch | Opt-in Wear OS insight display, sequence ordering, clear on disconnect and mirrored amount privacy | The grant is specific to the active connection. A real paired-device transfer still needs verification. |

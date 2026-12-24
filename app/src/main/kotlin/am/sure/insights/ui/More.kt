@@ -134,18 +134,7 @@ fun SettingsDetail(model: SureModel, client: SureClient, page: SettingsPage) {
         Header(page.name, model::pop)
         Page {
             when (page) {
-                SettingsPage.Server -> {
-                    Heading("Connected to Sure")
-                    Panel {
-                        Fact("Address", client.server.address)
-                        Fact("Sign-in method", if (client.usesApiKey) "API key" else "OAuth")
-                        if (client.server.isDemo) Caption("This is the public demo. Everyone who uses it can see shared changes.")
-                    }
-                    if (model.selfHosted) {
-                        Caption("To replace the connection or change an API key, sign in again. Your current connection stays in place until verification succeeds.")
-                        MainButton("Connect to a server") { model.go(Step.Address) }
-                    }
-                }
+                SettingsPage.Server -> ServerSettings(model, client)
                 SettingsPage.Account -> AccountOptions(model, client)
                 SettingsPage.Appearance -> {
                     Panel { SwitchLine("Hide amounts", model.privacy, change = model::hideAmounts) }

@@ -24,6 +24,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     val requests = ConcurrentLinkedQueue<String>()
     val unmapped = ConcurrentLinkedQueue<String>()
     @Volatile var offline = false
+    @Volatile var rejectKey = false
     @Volatile var mfa = false
     @Volatile var sent = false
     @Volatile var savedName: String? = null
@@ -82,6 +83,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
             path == "auth/sso_providers" -> json("""{"providers":[]}""")
             path == "auth/login" -> if (mfa && "otp_code" !in spec.body.orEmpty()) json("""{"mfa_required":true}""", 401)
                 else json("""{"access_token":"test-session"}""")
+            path == "accounts" && rejectKey && spec.authorization?.first == "X-Api-Key" -> json("{}", 401)
             path == "accounts" -> json(fixture("accounts-page-$page"))
             path == "balance_sheet" -> json(fixture("balance-sheet-success").replace("0.98765432109e9", "48210.37")
                 .replace("0.10000000001e10", "62500").replace("0.1234567901e8", "14289.63"))

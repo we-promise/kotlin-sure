@@ -106,8 +106,10 @@ class Connection(
     }
 
     suspend fun apiKey(server: Server, key: String): SureClient {
+        val value = key.trim()
+        validInput(value.isNotBlank() && value.all { it.code in 33..126 })
         val ticket = begin()
-        return verify(server, Credentials(server.address, id(), key.trim(), true), ticket)
+        return verify(server, Credentials(server.address, id(), value, true), ticket)
     }
 
     internal suspend fun mobile(server: Server, action: String, body: String): SureClient {
