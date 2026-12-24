@@ -51,7 +51,7 @@ Bills requests exact history only when there are active monthly schedules. A mis
 
 The Plan budget and its category spending form one validated download. The separate whole-month figures come from a live read keyed to that budget and currency. A failed supplemental read omits that card without hiding the categories. A previous card for the same budget may remain in memory during a network outage.
 
-Balance history reads 30, 90 or 365 inclusive days. Switching the date range clears the old plot. Recorded values are read live. A formatted server amount stays opaque, so the edit form starts empty until the person types a number. The form allows zero and negative values and includes a sign switch. A confirmed value remains visible during a failed follow-up read.
+Balance history reads 30, 90 or 365 inclusive days. The history headline shows the latest point and its date. Switching the date range clears the old plot. Recorded values are read live. A formatted server amount stays opaque, so the edit form starts empty until the person types a number. The form allows zero and negative values and includes a sign switch. A confirmed value remains visible during a failed follow-up read.
 
 Price and balance plots use the observed range and real date intervals. A single value stays centered. Spending uses a zero baseline and aligns the two months by day. Taps, horizontal drags and accessibility adjustments select only available points. Axis values and the inspection readout use the amount privacy setting.
 

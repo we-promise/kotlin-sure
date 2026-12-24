@@ -83,7 +83,10 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
     val today = model.today
     val days = duration
     val balances = model.liveDetail(client, account, today, days) {
-        client.balances(account, today.minusDays(days - 1L), today)
+        client.balances(account, today.minusDays(days - 1L), today).map { row ->
+            val shown = if (account.liability) row.amount.copy(amount = row.amount.amount.negate()) else row.amount
+            PlotPoint(row.date, shown)
+        }
     }
     val valuations = model.liveDetail(client, account) { client.valuations(account.id) }
     Column {
@@ -94,19 +97,19 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
             val current = model.accounts.value?.firstOrNull { it.id == account.id } ?: account
             Panel {
                 Caption(current.name)
-                Figure(current.shownBalance)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val latest = balances.value?.lastOrNull()
+                if (latest != null) {
+                    Figure(latest.value)
+                    Caption("On ${latest.date.shortDate()}")
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(30, 90, 365).forEach { days ->
                         FilterChip(duration == days, { duration = days }, { Text(if (days == 365) "1 year" else "$days days") })
                     }
                 }
-                balances.Show(model::refresh) { points ->
-                    if (points.isEmpty()) Caption("No balances for these dates.")
+                balances.Show(model::refresh) { series ->
+                    if (series.isEmpty()) Caption("No balances for these dates.")
                     else {
-                        val series = points.map { row ->
-                            val balance = if (account.liability) row.amount.copy(amount = row.amount.amount.negate()) else row.amount
-                            PlotPoint(row.date, balance)
-                        }
                         TrendPlot(series)
                         Fact("High", series.maxBy { it.value.amount }.value.show(), amount = true)
                         Fact("Low", series.minBy { it.value.amount }.value.show(), amount = true)

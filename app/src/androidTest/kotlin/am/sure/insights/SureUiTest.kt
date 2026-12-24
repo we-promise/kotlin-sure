@@ -630,6 +630,8 @@ class SureUiTest {
         tap("Balance history")
         await("High")
         await("USD 1,205.10")
+        await("On Feb 15, 2024")
+        assertTrue(ui.onAllNodesWithText("$1,325.00").fetchSemanticsNodes().size >= 2)
         tap("30 days")
         ui.waitUntil(5_000) { history.starts.size == 2 }
         await("Change")
