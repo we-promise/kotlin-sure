@@ -261,6 +261,65 @@ class SureUiTest {
         assertEquals(reads, server.requests.count { it == "GET transactions" })
     }
 
+    private fun startPendingEdit() {
+        demo()
+        tap("Activity")
+        tap("Neighborhood Market")
+        icon("Edit transaction")
+        field("Name", "Fictional bookstore")
+        field("Notes", "Keep this draft private")
+        ui.runOnIdle { contentGeneration.intValue++ }
+        await("Fictional bookstore")
+        await("Keep this draft private")
+        assertTrue(storage.map.values.none { "Keep this draft private" in it.decodeToString() })
+        await("Save").performScrollTo().performClick()
+        ui.waitUntil(5_000) { server.requests.any { it.startsWith("PATCH transactions/") } }
+        ui.runOnIdle { contentGeneration.intValue++ }
+        await("Save").assertIsNotEnabled()
+        ui.runOnIdle { assertEquals("Neighborhood Market", model.activity.value!!.first().name) }
+        tap("More")
+        tap("Settings")
+        await("Appearance")
+    }
+
+    @Test fun recreatingAnEditorDoesNotDuplicateASaveOrPopAnUnrelatedPage() {
+        val response = kotlinx.coroutines.CompletableDeferred<Unit>()
+        server.transactionReply = response
+        try {
+            startPendingEdit()
+            tap("Appearance")
+            await("App icon")
+            response.complete(Unit)
+            ui.waitUntil(5_000) { model.recent.value!!.first().name == "Fictional bookstore" }
+            await("App icon")
+            tap("Activity")
+            await("Fictional bookstore")
+            ui.runOnIdle { assertTrue(model.stack.lastOrNull() is Screen.Detail) }
+            assertEquals(1, server.requests.count { it.startsWith("PATCH transactions/") })
+        } finally { response.complete(Unit) }
+    }
+
+    @Test fun loggingOutDuringASaveClearsTheDraftAndCancelsItsResponse() {
+        val response = kotlinx.coroutines.CompletableDeferred<Unit>()
+        server.transactionReply = response
+        try {
+            startPendingEdit()
+            tap("Log out")
+            await("Log out?")
+            ui.onAllNodesWithText("Log out").onLast().performClick()
+            await("Get started")
+            response.complete(Unit)
+            ui.runOnIdle {
+                assertNull(model.client)
+                assertNull(model.activity.value)
+                assertTrue(model.stack.isEmpty())
+                assertNull(server.savedName)
+            }
+            assertTrue(storage.map.keys.all { it == "installation" })
+            assertEquals(1, server.requests.count { it.startsWith("PATCH transactions/") })
+        } finally { response.complete(Unit) }
+    }
+
     @Test fun editsOnlyAfterConfirmation() {
         demo()
         tap("Activity")

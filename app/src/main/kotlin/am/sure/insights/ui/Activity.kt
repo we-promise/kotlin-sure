@@ -63,7 +63,7 @@ fun ActivityList(model: SureModel, client: SureClient, history: Screen.HistoryLi
                     }
                 }
             }
-            Action("New transaction", Icons.Default.Add) { model.push(Screen.Editor(null, account?.id)) }
+            Action("New transaction", Icons.Default.Add) { model.openEditor(accountId = account?.id) }
         }
         if (filters.searching) Box(Modifier.padding(horizontal = 16.dp)) {
             Field("Search by name, merchant or category", filters.query) { filters.query = it }
@@ -203,7 +203,7 @@ fun TransactionDetail(
     val income = entry.nature == Nature.Income
     Column {
         Header("Transaction", if (embedded) null else model::pop) {
-            Action("Edit transaction", Icons.Default.Edit) { model.push(Screen.Editor(entry)) }
+            Action("Edit transaction", Icons.Default.Edit) { model.openEditor(entry) }
         }
         Page {
             Panel {

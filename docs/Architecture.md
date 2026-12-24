@@ -61,6 +61,8 @@ Transfers group pending reviews, confirmed matches and rejected pairs. A matched
 
 Rule descriptions resolve accounts, categories, merchants and tags from the connected server. An unresolved ID gets a description. Parentheses distinguish nested tests. Run summaries report the actual checked and changed counts, how the rule ran and any failure explanation returned in the documented field. These messages stay in the view and out of diagnostics.
 
+The connected view model owns each open transaction draft and its save or delete request. Recreating a screen restores the in-memory editor, including a pending answer. A confirmed edit dismisses only its own editor even after a tab change. Switching identity or logging out cancels the old work. Draft fields never enter saved instance state or a disk queue.
+
 The document picker grants access to the file the person selects. CSV imports accept UTF-8 up to 10 MiB. Sure archive imports accept UTF-8 NDJSON up to 24 MiB, in chunks up to 8 MiB. Preflight applies to files up to 10 MiB. The selected contents, column mappings, review and pending file identifier stay with the connection in memory during activity recreation. They do not survive logout or process death. Checking a file is separate from reviewing and submitting it. Repeating an archive upload in the same open flow reuses its client session ID and skips confirmed chunks. The import list refreshes even after a failed submission because Sure can retain an unpublished file. An error prompts the person to check the list before another attempt. No upload retries itself. Export downloads are bounded at 64 MiB. Larger files need Sure on the web.
 
 ## Chat and privacy

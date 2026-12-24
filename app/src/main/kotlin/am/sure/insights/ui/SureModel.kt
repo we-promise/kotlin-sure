@@ -19,7 +19,7 @@ sealed interface Screen {
     data class More(val section: Section) : Screen
     data class HistoryList(val account: Account?) : Screen
     data class Detail(val transaction: Transaction) : Screen
-    data class Editor(val transaction: Transaction?, val accountId: String? = null) : Screen
+    class Editor(val draft: TransactionDraft) : Screen
     data class AccountValues(val account: Account) : Screen
     data class Settings(val page: SettingsPage) : Screen
     data class InvestmentAccount(val account: Account) : Screen
@@ -66,6 +66,7 @@ class SureModel(
     var tab by mutableStateOf(Tab.Home)
         private set
     private val stacks = mutableStateMapOf<Tab, List<Screen>>()
+    private var editorScope: CoroutineScope? = null
     val stack: List<Screen> get() = stacks[tab].orEmpty()
     var lastTransactionAccount by mutableStateOf<String?>(null)
         private set
@@ -301,6 +302,8 @@ class SureModel(
         filters.clear()
         resources.forEach { it.clear() }
         periods = HomePeriods(LocalDate.now(clock))
+        editorScope?.cancel()
+        editorScope = null
         stacks.clear()
         tab = Tab.Home
         chat?.close()
@@ -314,6 +317,7 @@ class SureModel(
     ) {
         resetFinancialState()
         client = value
+        editorScope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
         chat = ChatState(value.chats, localChats.forSession(value), clock, viewModelScope)
         transfers = FileTransfers(value, documents, viewModelScope) { job ->
             if (client === value) {
@@ -471,6 +475,23 @@ class SureModel(
         }
     }
 
+    fun openEditor(entry: Transaction? = null, accountId: String? = null) {
+        val api = client ?: return
+        val scope = editorScope ?: return
+        val account = accountId ?: lastTransactionAccount ?: accounts.value?.singleOrNull()?.id
+        val draft = TransactionDraft(entry, account, today, api.transactions, scope) { source, id, result ->
+            if (client === api && api.isCurrent()) {
+                // The person may have changed tabs or left the editor while the server was answering.
+                stacks.toMap().forEach { (owner, pages) ->
+                    stacks[owner] = pages.filterNot { it is Screen.Editor && it.draft === source }
+                }
+                if (entry == null && result != null) rememberAccount(result.account.id)
+                changed(id, result)
+            }
+        }
+        push(Screen.Editor(draft))
+    }
+
     fun changed(id: String, record: Transaction?) {
         applyChange(if (record == null) TransactionChange.Deleted(id) else TransactionChange.Saved(record))
         // Totals belong to Sure. Do not replace open lists or navigate away while refreshing them.
@@ -487,8 +508,7 @@ class SureModel(
             stacks[tab] = pages.mapNotNull { page ->
                 when (page) {
                     is Screen.Detail -> change.detail(page.transaction)?.let(Screen::Detail)
-                    is Screen.Editor -> if (page.transaction == null) page
-                        else change.detail(page.transaction)?.let { page.copy(transaction = it) }
+                    is Screen.Editor -> page.takeIf { it.draft.applyChange(change) }
                     else -> page
                 }
             }

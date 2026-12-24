@@ -28,6 +28,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var mfa = false
     @Volatile var sent = false
     @Volatile var savedName: String? = null
+    @Volatile var transactionReply: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     @Volatile var tagName: String? = null
     @Volatile var changedMerchant = false
     @Volatile var clearedTags = false
@@ -136,6 +137,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
                 json(data.toString())
             }
             path.startsWith("transactions/") && spec.method == Method.PATCH -> {
+                transactionReply?.await()
                 if (rejected) json(fixture("error-validation"), 422) else {
                     val row = JSONObject(fixture("transactions-page-1")).getJSONArray("transactions").getJSONObject(0)
                     val fields = JSONObject(spec.body!!).getJSONObject("transaction")

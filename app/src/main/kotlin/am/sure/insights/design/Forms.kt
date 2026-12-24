@@ -99,10 +99,10 @@ fun Sheet(title: String, cancel: () -> Unit, content: @Composable ColumnScope.()
 @Composable
 fun <T> Picker(
     title: String, selected: String, options: List<T>, label: (T) -> String, clear: String? = null,
-    onClear: () -> Unit = {}, choose: (T) -> Unit,
+    onClear: () -> Unit = {}, enabled: Boolean = true, choose: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    MenuRow(title, selected.ifBlank { stringResource(R.string.choose) }) { open = true }
+    MenuRow(title, selected.ifBlank { stringResource(R.string.choose) }, enabled = enabled) { open = true }
     if (open) {
         var query by remember { mutableStateOf("") }
         Sheet(title, { open = false }) {
