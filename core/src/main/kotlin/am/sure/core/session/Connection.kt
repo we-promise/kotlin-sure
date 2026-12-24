@@ -26,7 +26,7 @@ private class Providers(val providers: List<Provider>)
 @Serializable
 private class Login(val email: String, val password: String, val device: Device, val otp_code: String? = null)
 @Serializable
-private class NewUser(val email: String, val password: String, val first_name: String?, val last_name: String?)
+private class NewUser(val email: String, val password: String, val first_name: String? = null, val last_name: String? = null)
 @Serializable
 private class Signup(val user: NewUser, val device: Device, val invite_code: String? = null)
 
