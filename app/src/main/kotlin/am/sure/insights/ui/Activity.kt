@@ -2,8 +2,8 @@ package am.sure.insights.ui
 
 import am.sure.core.api.SureClient
 import am.sure.core.domain.*
-import am.sure.insights.R
 import am.sure.core.reporting.HistoryScope
+import am.sure.insights.R
 import am.sure.insights.design.*
 import am.sure.insights.platform.MerchantImages
 import androidx.compose.foundation.*
@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.format.DateTimeFormatter

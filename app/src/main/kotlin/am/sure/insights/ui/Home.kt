@@ -5,7 +5,6 @@ import am.sure.core.api.SureClient
 import am.sure.core.domain.*
 import am.sure.insights.R
 import am.sure.insights.design.*
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft

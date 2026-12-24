@@ -2,7 +2,6 @@ package am.sure.insights.ui
 
 import am.sure.core.api.*
 import am.sure.core.domain.*
-import am.sure.insights.R
 import am.sure.insights.design.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
