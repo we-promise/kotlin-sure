@@ -1,5 +1,6 @@
 package am.sure.core.api
 
+import am.sure.core.session.ConnectionTrace
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -165,7 +166,8 @@ internal class Transport(
     suspend fun binary(call: CallSpec): Answer {
         currentCoroutineContext().ensureActive()
         access.check(call.url)
-        return exchange.execute(call)
+        val trace = currentCoroutineContext()[ConnectionTrace]
+        return exchange.execute(call).also { trace?.status = it.status.takeIf { code -> code in 100..599 } }
     }
 
     /** A signed export may be served by a separate object store. Gate the verified Sure server

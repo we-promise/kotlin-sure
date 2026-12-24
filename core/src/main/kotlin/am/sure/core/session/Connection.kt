@@ -66,7 +66,10 @@ class Connection(
     }
 
     suspend fun probe(server: Server): List<Provider> {
+        val trace = currentCoroutineContext()[ConnectionTrace]
+        trace?.kind = AddressKind.of(server)
         for (attempt in 1..2) {
+            trace?.attempts = attempt
             try {
                 val data = transport.providerListing(server) ?: return emptyList()
                 return decode<Providers>(data).providers.onEach {

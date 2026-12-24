@@ -67,13 +67,12 @@ fun Setup(model: SureModel) {
                             Feedback(model)
                         }
                         Step.Address -> {
-                            var raw by remember { mutableStateOf(model.client?.server?.takeUnless { it.isDemo }?.label.orEmpty()) }
+                            val raw = model.addressText
                             Title("Where is your Sure server?")
                             Caption("Use the address you open in your browser. Sure uses HTTPS.")
-                            Field("Server address", raw, !model.busy, KeyboardType.Uri, done = { model.probe(raw) }) {
-                                raw = it
-                                model.clearProblem()
-                            }
+                            Field("Server address", raw, keyboard = KeyboardType.Uri, done = {
+                                if (raw.isNotBlank() && !model.busy) model.probe(raw)
+                            }, update = model::editAddress)
                             Feedback(model)
                             Spacer(Modifier.weight(1f))
                             MainButton("Connect", !model.busy && raw.isNotBlank()) { model.probe(raw) }
@@ -109,7 +108,10 @@ fun Setup(model: SureModel) {
 
 @Composable private fun Feedback(model: SureModel) {
     if (model.busy) Loading(1, "Connecting")
-    model.problem?.let { Text(it.wording(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.negative) }
+    model.problem?.takeUnless { it == Problem.CodeRequired }?.let {
+        Text(it.wording(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.negative)
+        ConnectionDetails(model)
+    }
 }
 
 @Composable

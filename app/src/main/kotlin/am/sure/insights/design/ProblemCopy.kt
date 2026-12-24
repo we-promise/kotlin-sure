@@ -25,6 +25,7 @@ fun Problem.wording(): String = when (this) {
     Problem.Storage -> "The app couldn’t read or save private data on this device."
     Problem.Pending -> "Still processing. Refresh to check progress."
     Problem.TooLarge -> "This file or response is too large."
+    Problem.InvalidCode -> "That code wasn’t accepted. Enter a new code from your authenticator."
     Problem.InvalidEmail -> "Enter a complete email address."
     Problem.PasswordLength -> "Use at least eight characters in your password."
     Problem.PasswordCase -> "Include an uppercase and a lowercase letter."

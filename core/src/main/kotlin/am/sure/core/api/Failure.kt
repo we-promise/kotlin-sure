@@ -13,7 +13,7 @@ enum class Problem {
     Address, Paused, Offline, Timeout, Dns, Refused, Certificate, Gateway, Moved,
     SignIn, CodeRequired, Scope, Preview, Unavailable, InvalidInput, Conflict,
     RateLimited, Server, Malformed, Storage, Pending, TooLarge, InviteRequired,
-    InvalidEmail, PasswordLength, PasswordCase, PasswordNumber, PasswordSymbol,
+    InvalidCode, InvalidEmail, PasswordLength, PasswordCase, PasswordNumber, PasswordSymbol,
     Browser, AccountLink, StaleSession;
 
     val permitsOfflineRead get() = this in setOf(Paused, Offline, Timeout, Dns, Refused)

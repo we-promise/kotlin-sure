@@ -53,6 +53,12 @@ class SureModel(
         private set
     var link by mutableStateOf<AccountLink?>(null)
         private set
+    var addressText by mutableStateOf("")
+        private set
+    var lastCheck by mutableStateOf<ConnectionReport?>(null)
+        private set
+    var lastSignIn by mutableStateOf<ConnectionReport?>(null)
+        private set
     var email by mutableStateOf("")
     var password by mutableStateOf("")
     var tab by mutableStateOf(Tab.Home)
@@ -146,7 +152,17 @@ class SureModel(
         }
     }
 
-    fun clearProblem() { problem = null }
+    fun editAddress(raw: String) {
+        if (step != Step.Address || raw == addressText) return
+        setupJob?.cancel()
+        busy = false
+        problem = null
+        addressText = raw
+    }
+
+    private fun recorded(report: ConnectionReport) {
+        if (report.action == ConnectionAction.Check) lastCheck = report else lastSignIn = report
+    }
 
     fun go(target: Step) {
         val leaving = setupJob?.takeIf { it.isActive }
@@ -158,6 +174,9 @@ class SureModel(
             password = ""
         }
         if (target != Step.Link) link = null
+        if (target == Step.Address && step != Step.Login)
+            addressText = client?.server?.takeUnless { it.isDemo }?.label.orEmpty()
+        if (target in listOf(Step.Welcome, Step.Choice, Step.Connected)) addressText = ""
         if (target in listOf(Step.Welcome, Step.Choice, Step.Address, Step.Connected)) {
             providers = emptyList()
             server = null
@@ -192,8 +211,11 @@ class SureModel(
     })
 
     fun probe(raw: String) = attempt {
-        val address = Server.parse(raw)
-        val options = io { connection.probe(address) }
+        val (address, options) = reportConnection(clock, ConnectionAction.Check, false, false, ::recorded) {
+            val address = Server.parse(raw)
+            address to io { connection.probe(address) }
+        }
+        addressText = address.label
         server = address
         providers = options
         email = ""
@@ -201,16 +223,24 @@ class SureModel(
         step = Step.Login
     }
 
-    fun demo() = attempt { install(io { connection.demo() }) }
-    fun login(code: String? = null) = authenticate { connection.password(it, email, password, code) }
-    fun key(key: String) = authenticate { connection.apiKey(it, key) }
-    fun signUp(first: String?, last: String?, invite: String?) =
-        authenticate { connection.signUp(it, email, password, first, last, invite) }
+    fun demo() = attempt {
+        install(reportConnection(clock, ConnectionAction.Password, true, false, ::recorded) { io { connection.demo() } })
+    }
 
-    fun passkey() = authenticate { connection.passkey(it, browser) }
+    fun login(code: String? = null) = authenticate(ConnectionAction.Password, secondFactor = code != null) {
+        connection.password(it, email, password, code)
+    }
+    fun key(key: String) = authenticate(ConnectionAction.ApiKey) { connection.apiKey(it, key) }
+    fun signUp(first: String?, last: String?, invite: String?) =
+        authenticate(ConnectionAction.Signup) { connection.signUp(it, email, password, first, last, invite) }
+
+    fun passkey() = authenticate(ConnectionAction.Passkey) { connection.passkey(it, browser) }
     fun provider(provider: Provider) = attempt {
         val address = server ?: return@attempt
-        when (val result = io { connection.provider(address, provider, browser) }) {
+        val result = reportConnection(clock, ConnectionAction.Provider, address.isDemo, false, ::recorded) {
+            io { connection.provider(address, provider, browser) }
+        }
+        when (result) {
             is ProviderResult.Connected -> install(result.client)
             is ProviderResult.Link -> {
                 step = Step.Link
@@ -221,13 +251,15 @@ class SureModel(
         }
     }
 
-    fun linkAccount() = authenticate { connection.link(requireNotNull(link), email, password) }
+    fun linkAccount() = authenticate(ConnectionAction.Link) { connection.link(requireNotNull(link), email, password) }
     fun createLinked(first: String?, last: String?) =
-        authenticate { connection.create(requireNotNull(link), first, last) }
+        authenticate(ConnectionAction.Create) { connection.create(requireNotNull(link), first, last) }
 
-    private fun authenticate(action: suspend (Server) -> SureClient) = attempt {
+    private fun authenticate(
+        method: ConnectionAction, secondFactor: Boolean = false, action: suspend (Server) -> SureClient,
+    ) = attempt {
         val selected = server ?: return@attempt
-        install(io { action(selected) })
+        install(reportConnection(clock, method, selected.isDemo, secondFactor, ::recorded) { io { action(selected) } })
     }
 
     private fun resetFinancialState() {
@@ -262,6 +294,7 @@ class SureModel(
         if (preview != null) balances.seed(preview)
         watchStatus = WatchStatus()
         watchUpdate { watch.reconcile() }
+        addressText = ""
         step = if (saved?.opened == true) Step.Connected else Step.Import
         email = ""
         password = ""
@@ -474,6 +507,9 @@ class SureModel(
         watchJob?.join()
         resetFinancialState()
         client = null
+        addressText = ""
+        lastCheck = null
+        lastSignIn = null
         watchStatus = WatchStatus()
         privacy = false
         email = ""

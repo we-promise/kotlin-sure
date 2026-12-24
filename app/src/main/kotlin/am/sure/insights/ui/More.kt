@@ -167,6 +167,7 @@ fun SettingsDetail(model: SureModel, client: SureClient, page: SettingsPage) {
                     Fact("Build", "Debug")
                     Fact("Development access", if (model.selfHosted) "Enabled" else "Disabled")
                     Fact("Server contract", "2026.12.8-alpha")
+                    ConnectionDetails(model)
                     Caption("This build allows self-hosted connections for testing. No subscription is required or purchased.")
                 }
             }

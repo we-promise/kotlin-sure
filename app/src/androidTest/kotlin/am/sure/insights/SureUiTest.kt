@@ -277,6 +277,28 @@ class SureUiTest {
         assertNull(vault.read(key))
     }
 
+    @Test fun failureDetailsArePreviewedAndEditingDismissesThem() {
+        launch()
+        tap("Get started")
+        tap("My Sure server")
+        server.offline = true
+        field("Server address", "private.example:9443/household")
+        tap("Connect")
+        tap("Share details")
+        await("Connection details")
+        val text = model.lastCheck!!.description()
+        assertTrue("Offline" in text)
+        assertTrue(listOf("9443", "private", "household").none { it in text })
+        tap("Close")
+        field("Server address", "different.example:8443/home")
+        ui.onNodeWithText("Share details").assertDoesNotExist()
+        server.offline = false
+        tap("Connect")
+        await("different.example:8443/home")
+        icon("Back")
+        ui.onNode(hasText("Server address") and hasSetTextAction()).assertTextContains("different.example:8443/home")
+    }
+
     @Test fun releasePolicyStopsBeforeCredentials() {
         entitled = false
         launch()

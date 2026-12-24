@@ -1,7 +1,9 @@
 package am.sure.insights
 
 import am.sure.insights.design.SureTheme
+import am.sure.insights.ui.LocalShareReport
 import am.sure.insights.ui.SureApp
+import androidx.compose.runtime.CompositionLocalProvider
 import am.sure.insights.ui.SureModel
 import android.content.Intent
 import android.os.Bundle
@@ -29,7 +31,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         services.browser.handle(intent)
-        setContent { SureTheme { SureApp(model) } }
+        setContent {
+            CompositionLocalProvider(LocalShareReport provides ::shareReport) {
+                SureTheme { SureApp(model) }
+            }
+        }
+    }
+
+    private fun shareReport(details: String): Boolean = try {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, details)
+        startActivity(Intent.createChooser(intent, null))
+        true
+    } catch (_: android.content.ActivityNotFoundException) {
+        false
     }
 
     override fun onNewIntent(intent: Intent) {
