@@ -25,13 +25,28 @@ class Chats internal constructor(
     suspend fun open(id: String): Read<ThreadDetail> =
         auth.downloads.read("chats/${id.uuid()}") { live(id.uuid()) }
 
-    private suspend fun live(id: String): ThreadDetail {
+    private suspend fun page(id: String, number: Int): ChatDTO {
+        val data = decode<ChatDTO>(auth.request("chats/$id", query = listOf("page" to number.toString())))
+        requireData(data.id.uuid() == id)
+        if (!data.error.isNullOrBlank()) throw Failure(Problem.Server)
+        val pagination = data.pagination ?: throw Failure(Problem.Malformed)
+        pagination.check(number, data.messages.size, null, chat = true)
+        requireData(data.messages.size <= pagination.total_count && data.messages.distinctBy { it.id.uuid() }.size == data.messages.size)
+        return data
+    }
+
+    // A reply can land between page one and the last page. These two reads are a signal only,
+    // never a partial transcript. Read the whole chat once after finding a candidate reply.
+    private suspend fun latest(id: String): ChatDTO {
+        val first = page(id, 1)
+        val last = first.pagination!!.total_pages
+        return if (last > 1) page(id, last) else first
+    }
+
+    private suspend fun live(id: String, alreadyFetched: ChatDTO? = null): ThreadDetail {
         var first: ChatDTO? = null
         val all = pages<MessageDTO>(id = { it.id }, chat = true) { number ->
-            val query = listOf("page" to number.toString())
-            val data = decode<ChatDTO>(auth.request("chats/$id", query = query))
-            requireData(data.id.uuid() == id)
-            if (!data.error.isNullOrBlank()) throw Failure(Problem.Server)
+            val data = if (number == 1 && alreadyFetched != null) alreadyFetched else page(id, number)
             if (first == null) first = data
             data.messages to (data.pagination ?: throw Failure(Problem.Malformed))
         }.map { it.record() }
@@ -61,7 +76,7 @@ class Chats internal constructor(
     suspend fun send(id: String, text: String, accepted: suspend (Message) -> Unit = {}): ThreadDetail {
         validInput(text.isNotBlank())
         val chatId = id.uuid()
-        val prior = live(chatId).messages.mapTo(mutableSetOf()) { it.id }
+        val prior = latest(chatId).messages.mapTo(mutableSetOf()) { it.id.uuid() }
         val body = wire.encodeToString(Submission(text.trim()))
         val answer = auth.request("chats/$chatId/messages", Method.POST, body = body, expected = setOf(201))
         val submitted = decode<MessageDTO>(answer)
@@ -76,10 +91,15 @@ class Chats internal constructor(
                 pause(wait)
                 wait = minOf(5000L, wait * 2)
             }
-            val detail = auth.downloads.read("chats/$chatId") { live(chatId) }
+            val tail = latest(chatId)
+            val candidate = tail.messages.any { it.role == "assistant" && it.id.uuid() !in prior && it.content.isNotBlank() }
+            if (!candidate) return@repeat
+            val detail = auth.downloads.read("chats/$chatId") {
+                live(chatId, tail.takeIf { it.pagination?.page == 1 })
+            }
             detail.fallback?.let { throw Failure(it) }
             val messages = detail.value.messages
-            val sent = messages.indexOfFirst { it.id == submitted.id }
+            val sent = messages.indexOfFirst { it.id == submitted.id.uuid() }
             if (sent >= 0 && messages.drop(sent + 1).any { !it.fromUser && it.id !in prior && it.text.isNotBlank() }) {
                 return detail.value
             }
