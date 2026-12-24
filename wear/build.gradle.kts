@@ -12,11 +12,16 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = 2
-        versionName = "2026.12"
+        versionName = providers.gradleProperty("sureVersionName").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
