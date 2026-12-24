@@ -61,10 +61,12 @@ Run this manually when another comparison is wanted. The tool is read-only. It d
 ```sh
 ./scripts/compare-swift
 ./scripts/compare-swift --repo ../swift-sure --head origin/main --json
-./scripts/compare-swift --repo ../swift-sure --head origin/main --check
+./scripts/compare-swift --repo ../swift-sure --head origin/main --verify-baseline --check
 ```
 
 Without a checkout the tool creates a temporary bare clone of Swift’s main branch. With `--repo` it never fetches, so the comparison is only as current as the named local ref. A complete first-parent history is required. Default output includes merge and squash PR numbers when present in commit subjects, direct commits and likely Android review areas. JSON also includes all changed paths. With `--check`, status 0 means no commits since the baseline, 1 means there is work to review, and 2 means the comparison could not be made.
+
+With `--verify-baseline`, the tool also reads the **pinned** commit from a local clone, checks Swift’s documented Sure revision, and compares the 55 shared JSON fixtures byte for byte. This excludes FinanceKit and push fixtures whose operations have no supported Android equivalent. A missing, extra or changed shared fixture or a mismatched server pin makes the check fail with status 2. Changes after the pin still appear separately. Keep the pinned commit and its blobs locally available for this check.
 
 1. Review the change against its first parent, including its tests, product decisions and any OpenAPI pin update. For a stacked merge, examine the complete diff.
 2. Describe the Android behavior or record a specific platform gap here. Update Kotlin and fixtures for changes that apply. Keep server-owned workflows on Sure.

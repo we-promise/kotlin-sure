@@ -113,6 +113,39 @@ class FinanceTest {
         assertNull(client.budget().value)
     }
 
+    @Test fun noBudgetAndABudgetWithoutCategoriesRemainDistinctOffline() = runTest {
+        val fake = Fake()
+        val client = fake.signedIn()
+        fake.give("budgets-empty")
+        assertNull(client.budget().value)
+        fake.offline()
+        assertNull(client.budget().value)
+
+        fake.give("budgets-page-1", "budgets-page-2", "budget-categories-empty")
+        val empty = assertNotNull(client.budget().value)
+        assertTrue(empty.categories.isEmpty())
+        fake.give("budgets-page-1", "budgets-page-2", "budget-categories-malformed")
+        fails(Problem.Malformed) { client.budget() }
+        fake.offline()
+        assertEquals(empty, client.budget().value)
+    }
+
+    @Test fun failedInsightReadsCannotHideAnAuthenticationFailureOrReplaceAnEmptyFeed() = runTest {
+        val fake = Fake()
+        val client = fake.signedIn()
+        fake.give("insights-success", "insights-empty")
+        assertEquals(2, client.insights().value.size)
+        assertTrue(client.insights().value.isEmpty())
+        fake.reply(sample("error-unauthorized", 401))
+        fails(Problem.SignIn) { client.insights() }
+        fake.reply(sample("error-malformed", 503))
+        fails(Problem.Server) { client.insights() }
+        fake.offline()
+        val saved = client.insights()
+        assertEquals(Problem.Offline, saved.fallback)
+        assertTrue(saved.value.isEmpty())
+    }
+
     @Test fun cashFlowValidatesUnfoldedDaysAndIgnoresOnlyBrokenGraph() = runTest {
         val fake = Fake()
         val client = fake.signedIn()

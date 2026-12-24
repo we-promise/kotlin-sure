@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -13,16 +14,47 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "https://github.com/we-promise/swift-sure"
 
 
-def git(repo, *args):
+def git_bytes(repo, *args):
     command = ["git", "-C", str(repo), *args]
-    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+                            env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
     if result.returncode:
         raise ValueError(result.stderr.decode(errors="replace").strip() or "Git operation failed")
-    return result.stdout.decode(errors="replace")
+    return result.stdout
+
+
+def git(repo, *args):
+    return git_bytes(repo, *args).decode(errors="replace")
 
 
 def resolve(repo, ref):
     return git(repo, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
+
+
+def verify_baseline(repo, pins, directory):
+    """Verify the checked-in Android copies against the pinned commit, independent of the working tree."""
+    base = resolve(repo, pins["swift_sure"])
+    contract = git(repo, "cat-file", "blob", base + ":Docs/SureContractBaseline.md")
+    revision = re.search(r"^- Commit: `([0-9a-f]{40})`\s*$", contract, re.MULTILINE)
+    if not revision or revision.group(1) != pins["sure"]:
+        raise ValueError("Swift’s supported Sure commit differs from docs/upstream.json.")
+
+    source = "Tests/SureTests/Infrastructure/API/Fixtures/"
+    paths = git(repo, "ls-tree", "-rz", "--name-only", base, "--", source).split("\0")
+    expected = {path[len(source):] for path in paths if path.endswith(".json")}
+    # Swift-only endpoints that have no supported Android operation at this baseline.
+    expected = {name for name in expected if not name.startswith(("financekit-", "push-subscription-"))}
+    local = {file.relative_to(directory).as_posix() for file in directory.rglob("*.json")}
+    if not expected:
+        raise ValueError("No Swift API fixtures found at the pinned commit.")
+    missing, extra = expected - local, local - expected
+    changed = {name for name in expected & local
+               if git_bytes(repo, "cat-file", "blob", base + ":" + source + name) != (directory / name).read_bytes()}
+    issues = [label + " " + ", ".join(sorted(names)) for label, names in
+              [("Missing", missing), ("Extra", extra), ("Changed", changed)] if names]
+    if issues:
+        raise ValueError("Shared fixture mismatch. " + ". ".join(issues))
+    return {"sure": pins["sure"], "fixtures": len(expected)}
 
 
 def area(path):
@@ -40,6 +72,8 @@ def area(path):
             "AppIcon": "Android launcher and appearance",
             "Settings": "More and Settings",
         }.get(feature, feature + " UI and API contracts")
+    if path.startswith(("App/Domain/", "Tests/SureTests/Domain/")) and "Wallet" not in path and "FinanceKit" not in path:
+        return "Kotlin domain rules and JVM tests"
     if path.startswith(("Watch/", "Tests/SureWatchTests/", "Shared/")):
         return "Companion device review"
     if "FinanceKit" in path or "Wallet" in path or "SureKit/Sources/SureKit/Sync" in path:
@@ -73,6 +107,7 @@ def describe(repo, parent, sha):
         "pull_request": int(pr.group(1)) if pr else None,
         "title": title,
         "url": UPSTREAM + "/commit/" + sha,
+        "pull_request_url": UPSTREAM + "/pull/" + pr.group(1) if pr else None,
         "review": sorted({area(path) for path in paths}) or ["Review empty commit"],
         "files": paths,
     }
@@ -95,14 +130,21 @@ def main():
     parser.add_argument("--base", help="override the reviewed baseline for a historical comparison")
     parser.add_argument("--json", action="store_true", help="include changed paths in machine-readable output")
     parser.add_argument("--check", action="store_true", help="exit 1 if there are changes to review")
+    parser.add_argument("--verify-baseline", action="store_true",
+                        help="verify the pinned Sure commit and shared API fixture bytes in a local Swift checkout")
     args = parser.parse_args()
     if args.head and not args.repo:
         parser.error("--head requires --repo")
+    if args.verify_baseline and (not args.repo or args.base):
+        parser.error("--verify-baseline requires --repo and the pinned baseline (omit --base)")
     try:
-        baseline = args.base or json.loads((ROOT / "docs/upstream.json").read_text())["swift_sure"]
+        pins = json.loads((ROOT / "docs/upstream.json").read_text())
+        baseline = args.base or pins["swift_sure"]
         with tempfile.TemporaryDirectory(prefix="sure-comparison-") as temp:
             if args.repo:
                 report = comparison(args.repo, baseline, args.head or "HEAD")
+                if args.verify_baseline:
+                    report["verified"] = verify_baseline(args.repo, pins, ROOT / "core/src/test/resources/fixtures")
             else:
                 git(temp, "clone", "--bare", "--single-branch", "--branch", "main", "--filter=blob:none",
                     UPSTREAM + ".git", "source")
@@ -114,11 +156,14 @@ def main():
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
         print(f"Swift {report['baseline'][:12]} → {report['head'][:12]}")
+        if "verified" in report:
+            verified = report["verified"]
+            print(f"Verified Sure {verified['sure'][:12]} and {verified['fixtures']} shared fixtures.")
         print(f"{len(report['changes'])} mainline changes to review.")
         for change in report["changes"]:
             reference = f"PR #{change['pull_request']}" if change["pull_request"] else "Direct commit"
             print(f"\n{reference}  {change['title']}")
-            print(" ", change["url"])
+            print(" ", change["pull_request_url"] or change["url"])
             for item in change["review"]:
                 print("  -", item)
     return 1 if args.check and report["changes"] else 0

@@ -40,6 +40,20 @@ class ChatsTest {
         assertEquals(result, chats.open(id(701)).value)
     }
 
+    @Test fun aSinglePageIncludesBothSidesAndIsPrivateToTheRequestedChat() = runTest {
+        val fake = Fake()
+        val client = fake.signedIn()
+        fake.give("chat-with-reply", "chat-with-reply")
+        val detail = client.chats.open(id(701)).value
+        assertEquals(listOf(true, false), detail.messages.map { it.fromUser })
+        assertEquals("Your typed Sure response.", detail.messages.last().text)
+        fails(Problem.Malformed) { client.chats.open(id(702)) }
+        fake.offline()
+        fails(Problem.Offline) { client.chats.open(id(702)) }
+        fake.offline()
+        assertEquals(detail, client.chats.open(id(701)).value)
+    }
+
     @Test fun staleAnswerIsNeverResentAndPollingIsBounded() = runTest {
         val fake = Fake()
         val client = fake.signedIn()
