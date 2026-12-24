@@ -33,6 +33,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var clearedTags = false
     private val merchant = """{"id":"00000000-0000-4000-8000-000000000409","name":"Corner Market"}"""
     @Volatile var overviewFailed = false
+    @Volatile var toAllocate = 130000
     @Volatile var rejected = false
     @Volatile var rejectAcknowledgment = false
     @Volatile var portfolio: PortfolioFixture? = null
@@ -175,7 +176,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
             path == "cash_flow" -> json(flow())
             path == "budgets" -> json(fixture("budgets-page-$page"))
             path.startsWith("budgets/") && overviewFailed -> json("{}", 503)
-            path.startsWith("budgets/") -> json("""{"id":"${path.substringAfter('/')}","currency":"USD","budgeted_spending_cents":120000,"actual_spending_cents":92460,"expected_income_cents":240000,"actual_income_cents":250000,"available_to_allocate_cents":130000}""")
+            path.startsWith("budgets/") -> json("""{"id":"${path.substringAfter('/')}","currency":"USD","budgeted_spending_cents":120000,"actual_spending_cents":92460,"expected_income_cents":240000,"actual_income_cents":250000,"available_to_allocate_cents":$toAllocate}""")
             path == "budget_categories" -> json(fixture("budget-categories-page-$page"))
             path.startsWith("budget_categories/") -> json(fixture(if (path.endsWith("611")) "budget-category-groceries-detail" else "budget-category-housing-detail"))
             path == "insights" -> json(fixture("insights-success"))

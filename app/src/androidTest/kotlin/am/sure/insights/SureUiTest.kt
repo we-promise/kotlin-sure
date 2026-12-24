@@ -158,8 +158,12 @@ class SureUiTest {
         ui.onNodeWithText("Actual income").assertDoesNotExist()
         assertNull(model.budgetOverview)
         server.overviewFailed = false
+        server.toAllocate = -10000
         icon("Refresh")
         await("Actual income")
+        await("Allocated over budget")
+        ui.onNode(hasText("Allocated over budget") and hasText("$100.00")).assertExists()
+        assertTrue(model.budgetOverview!!.available!!.amount.signum() < 0)
         ui.runOnIdle { assertEquals(model.budget.value!!.id, model.budgetOverview!!.budgetId) }
     }
 

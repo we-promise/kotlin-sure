@@ -20,7 +20,7 @@ fun Plan(model: SureModel) {
         Header("Plan") { Action("Refresh", Icons.Default.Refresh, click = model::refresh) }
         Page {
             model.budget.Show(model::refresh) { budget ->
-                if (budget == null) Caption("No budget for this month.")
+                if (budget == null) Caption("No budget for this month. Create one in Sure on the web to see it here.")
                 else if (LocalWide.current) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.weight(.93f), verticalArrangement = Arrangement.spacedBy(16.dp)) { Overview(budget, model.budgetOverview) }
@@ -44,19 +44,25 @@ private fun Overview(budget: Budget, whole: BudgetOverview?) {
         val limit = Money(lines.sumOf { it.limit.amount }, unit)
         val left = limit - spent
         Panel {
-            Caption(if (left.amount.signum() < 0) "Over budget" else "Left to spend")
+            Caption(if (left.amount.signum() < 0) "Over budget by" else "Left to spend")
             Figure(left.copy(amount = left.amount.abs()), color = if (left.amount.signum() < 0) Ink.negative else Ink.text)
             Caption(spent.show() + " spent of " + limit.show(), Modifier.amountPrivacy())
             Pace(spent.amount, limit.amount)
         }
-    }
+    } else if (lines.isNotEmpty()) Caption("Categories use different currencies, so there’s no single monthly total.")
     if (whole == null || whole.budgetId != budget.id) return
     val facts = listOf("Expected income" to whole.expected, "Actual income" to whole.income,
-        "Budgeted spending" to whole.limit, "Actual spending" to whole.spent, "Left to allocate" to whole.available)
-    if (facts.any { it.second != null }) Panel {
+        "Budgeted spending" to whole.limit, "Total spending" to whole.spent)
+    val available = whole.available
+    if (available != null || facts.any { it.second != null }) Panel {
         Heading(budget.name)
-        facts.forEach { (label, amount) -> amount?.let { Fact(label, it.show(), amount = true, color =
-            if (it.amount.signum() < 0) Ink.negative else Ink.text) } }
+        facts.forEach { (label, amount) -> amount?.let { Fact(label, it.show(), amount = true) } }
+        if (available != null) {
+            val over = available.amount.signum() < 0
+            Fact(if (over) "Allocated over budget" else "Left to allocate",
+                available.copy(amount = available.amount.abs()).show(),
+                amount = true, color = if (over) Ink.negative else Ink.text)
+        }
     }
 }
 
