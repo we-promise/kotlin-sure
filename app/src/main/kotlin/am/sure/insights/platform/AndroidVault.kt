@@ -20,6 +20,7 @@ import javax.crypto.spec.GCMParameterSpec
 class AndroidVault(context: Context) : PrivateStorage {
     private val root = File(context.noBackupFilesDir, "private-v1")
     private val downloads = File(root, "downloads")
+    private val index = DownloadIndex(downloads)
     private val key by lazy {
         val alias = "am.sure.private.v1"
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -66,12 +67,22 @@ class AndroidVault(context: Context) : PrivateStorage {
     override fun replace(key: String, bytes: ByteArray?) = stored {
         val path = file(key)
         val target = AtomicFile(path)
+        val cached = key.startsWith("cache/")
         if (bytes == null) {
+            if (cached) index.reset()
             target.delete()
             check(!path.exists())
             return@stored
         }
-        path.parentFile?.mkdirs()
+        fun commit() {
+            path.parentFile?.mkdirs()
+            encrypt(key, bytes, target)
+        }
+        // Twelve bytes of IV and a sixteen-byte authentication tag are stored with the ciphertext.
+        if (cached) index.replace(path, bytes.size + 28L, ::commit) else commit()
+    }
+
+    private fun encrypt(key: String, bytes: ByteArray, target: AtomicFile) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, this.key)
         cipher.updateAAD(key.toByteArray())
@@ -86,20 +97,11 @@ class AndroidVault(context: Context) : PrivateStorage {
             target.failWrite(output)
             throw error
         }
-        if (key.startsWith("cache/")) trim()
-    }
-
-    private fun trim() {
-        val files = downloads.walkTopDown().filter { it.isFile }.sortedByDescending { it.lastModified() }
-        var size = 0L
-        files.forEachIndexed { index, file ->
-            size += file.length()
-            if (index >= 256 || size > 64L * 1024 * 1024) check(file.delete())
-        }
     }
 
     @Synchronized
     override fun clearDownloads(groups: Set<String>, keeping: Set<String>) = stored {
+        index.reset()
         val protected = keeping.mapTo(mutableSetOf(), ::file)
         if (groups.isEmpty()) check(!downloads.exists() || downloads.deleteRecursively())
         else groups.forEach { group ->

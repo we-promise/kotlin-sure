@@ -451,6 +451,37 @@ class SureUiTest {
         ui.waitUntil(5_000) { server.requests.any { it.endsWith("/logo") } }
     }
 
+    @Test fun encryptedDownloadCleanupProtectsOnlyTheListedWindows() {
+        val base = instrumentation.targetContext
+        val directory = File(base.cacheDir, "isolated-${UUID.randomUUID()}").apply { mkdirs() }
+        val isolated = object : android.content.ContextWrapper(base) {
+            override fun getNoBackupFilesDir() = directory
+        }
+        val old = "cache/fixture/transactions/old"
+        val latest = "cache/fixture/transactions/latest"
+        val marker = "cache/fixture/transactions/marker"
+        val balance = "cache/fixture/balance_sheet"
+        val session = "session"
+        val keys = listOf(old, latest, marker, balance, session)
+        try {
+            val vault = AndroidVault(isolated)
+            keys.forEach { key -> vault.replace(key, key.encodeToByteArray()) }
+            vault.replace(latest, "revised".encodeToByteArray())
+            val encrypted = directory.walkTopDown().filter { it.isFile }.toList()
+            assertEquals(keys.size, encrypted.size)
+            assertTrue(encrypted.none { "fixture" in it.name || "revised" in it.readBytes().decodeToString() })
+            vault.clearDownloads(setOf("transactions"), keeping = setOf(latest, marker))
+            val reopened = AndroidVault(isolated)
+            assertNull(reopened.read(old))
+            assertEquals("revised", reopened.read(latest)?.decodeToString())
+            assertEquals(marker, reopened.read(marker)?.decodeToString())
+            assertEquals(balance, reopened.read(balance)?.decodeToString())
+            reopened.clearDownloads()
+            keys.dropLast(1).forEach { assertNull(reopened.read(it)) }
+            assertEquals(session, reopened.read(session)?.decodeToString())
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun keystoreReopensPrivateValuesAndCanEraseThem() {
         val context = instrumentation.targetContext
         val vault = AndroidVault(context)
