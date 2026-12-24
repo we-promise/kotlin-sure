@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +31,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun Chat(model: SureModel, client: SureClient) {
@@ -36,8 +40,24 @@ fun Chat(model: SureModel, client: SureClient) {
     val wide = LocalWide.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    // A fast Send can clear focus before the IME finishes opening. Dismiss that
+    // late arrival as well, but leave a newly focused draft alone.
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    var inputFocused by remember { mutableStateOf(false) }
+    var dismissPending by remember { mutableStateOf(false) }
+    LaunchedEffect(dismissPending) {
+        if (dismissPending) {
+            withTimeoutOrNull(1_000) {
+                snapshotFlow { ime.getBottom(density) > 0 }.first { it }
+                if (!inputFocused) keyboard?.hide()
+            }
+            dismissPending = false
+        }
+    }
     fun send() {
         if (state.draft.isBlank() || state.busy) return
+        dismissPending = inputFocused
         focus.clearFocus(force = true)
         keyboard?.hide()
         state.send(model::localContext)
@@ -115,7 +135,12 @@ fun Chat(model: SureModel, client: SureClient) {
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(state.draft, { state.draft = it }, Modifier.weight(1f), enabled = !state.busy,
+                OutlinedTextField(state.draft, { state.draft = it },
+                    Modifier.weight(1f).onFocusChanged {
+                        inputFocused = it.isFocused
+                        if (it.isFocused) dismissPending = false
+                    },
+                    enabled = !state.busy,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { send() }),
                     shape = RoundedCornerShape(24.dp), maxLines = 5, placeholder = {

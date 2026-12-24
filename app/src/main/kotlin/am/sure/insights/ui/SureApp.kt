@@ -40,12 +40,13 @@ fun SureApp(model: SureModel) {
                 val split = maxWidth >= (if (size > 1.18f) 760.dp else 600.dp) && maxHeight >= 430.dp && size < 1.65f
                 val exploring = model.stack.lastOrNull() is Screen.Flow
                 val rail = !exploring && (maxWidth >= 840.dp || maxWidth >= 640.dp && maxHeight < 500.dp)
+                val compactRail = size > 1.5f || maxHeight < 375.dp || typing
                 val images = remember(session) { MerchantImages(session::isCurrent, session.transactions::logo) }
                 DisposableEffect(images) { onDispose { images.close() } }
                 CompositionLocalProvider(LocalPrivate provides model.privacy, LocalWide provides split,
                     LocalImages provides images) {
                     Row(Modifier.fillMaxSize().imePadding()) {
-                        if (rail) SideNavigation(model)
+                        if (rail) SideNavigation(model, compactRail)
                         Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.widthIn(max = if (split) 1200.dp else 700.dp).fillMaxWidth().weight(1f)) {
                                 val current = model.stack.lastOrNull()
@@ -73,14 +74,19 @@ private val Tab.art get() = when (this) {
 }
 
 @Composable
-private fun SideNavigation(model: SureModel) {
-    NavigationRail(containerColor = Ink.card) {
-        Spacer(Modifier.weight(1f))
-        Tab.entries.forEach { section ->
-            NavigationRailItem(selected = model.tab == section, onClick = { model.changeTab(section) },
-                icon = { Icon(painterResource(section.art), null) }, label = { Text(section.name) })
+private fun SideNavigation(model: SureModel, compact: Boolean) {
+    NavigationRail(containerColor = Ink.card, windowInsets = WindowInsets(0)) {
+        // Keep all five targets reachable in split screen and when the keyboard
+        // leaves less room than their minimum touch heights.
+        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Tab.entries.forEach { section ->
+                NavigationRailItem(selected = model.tab == section, onClick = { model.changeTab(section) },
+                    icon = { Icon(painterResource(section.art), if (compact) section.name else null) },
+                    label = if (compact) null else ({ Text(section.name, maxLines = 1) }))
+            }
         }
-        Spacer(Modifier.weight(1f))
     }
 }
 
