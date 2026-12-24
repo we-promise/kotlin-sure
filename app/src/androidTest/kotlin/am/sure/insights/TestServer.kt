@@ -26,6 +26,9 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var offline = false
     @Volatile var rejectKey = false
     @Volatile var mfa = false
+    @Volatile var offerSso = false
+    @Volatile var allowAi = false
+    @Volatile var allowDeletion = false
     @Volatile var sent = false
     @Volatile var savedName: String? = null
     @Volatile var transactionReply: kotlinx.coroutines.CompletableDeferred<Unit>? = null
@@ -108,7 +111,13 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
         files?.respond(path, spec)?.let { return it }
         val accounts = spec.url.queryParameter("account_id")
         return when {
+            path == "auth/sso_providers" && offerSso -> json("""{"providers":[{"name":"oidc","label":"Sample provider"}]}""")
             path == "auth/sso_providers" -> json("""{"providers":[]}""")
+            path in setOf("auth/signup", "auth/sso_link", "auth/sso_create_account") && spec.method == Method.POST ->
+                json("""{"access_token":"test-session"}""", 201)
+            path == "auth/enable_ai" && spec.method == Method.PATCH -> json("""{"user":{"ai_enabled":$allowAi}}""")
+            path == "users/me" && spec.method == Method.DELETE ->
+                if (allowDeletion) json("""{"message":"Deleted"}""") else json(fixture("error-validation"), 422)
             path == "auth/login" -> if (mfa && "otp_code" !in spec.body.orEmpty()) json("""{"mfa_required":true}""", 401)
                 else json("""{"access_token":"test-session"}""")
             path == "accounts" && rejectKey && spec.authorization?.first == "X-Api-Key" -> json("{}", 401)

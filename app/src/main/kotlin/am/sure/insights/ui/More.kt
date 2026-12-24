@@ -165,27 +165,29 @@ fun SettingsDetail(model: SureModel, client: SureClient, page: SettingsPage) {
 private fun AccountOptions(model: SureModel, client: SureClient) {
     var askDelete by remember { mutableStateOf(false) }
     var askAi by remember { mutableStateOf(false) }
-    var enabled by remember { mutableStateOf(false) }
-    val action = rememberAction()
+    val action = model.aiAction ?: return
     Heading("Sure assistant")
     Caption("With AI enabled, Sure can use the AI provider configured on your server to process your messages and financial context.")
     action.Feedback()
-    if (enabled) Caption("Sure confirmed that AI is enabled.")
-    else MainButton("Enable AI on Sure", !action.busy && !model.busy) { askAi = true }
+    if (model.aiEnabled == true) Caption("Sure confirmed that AI is enabled.")
+    else {
+        if (model.aiEnabled == false) Caption("Sure says AI is still off for your account.")
+        MainButton("Enable AI on Sure", !action.busy && !model.busy) { askAi = true }
+    }
     if (askAi) Sheet("Enable AI on Sure?", { askAi = false }) {
         Text("This changes your account on ${client.server.label}. Use Sure on the web to turn it off again.")
         MainButton("Enable AI") {
             askAi = false
-            action.submit({ if (!client.enableAi()) throw Failure(Problem.Unavailable) }) { enabled = true }
+            model.enableAi()
         }
     }
     if (!client.server.isDemo) {
         Heading("Delete account")
         Caption("Permanently removes your Sure account and signs you out here.")
         if (model.busy) Loading(1)
-        model.problem?.let { Notice(it) }
+        model.deletionProblem?.let { Notice(it) }
         MainButton("Delete account", !model.busy && !action.busy, destructive = true) { askDelete = true }
-        if (askDelete) Confirm("Delete your Sure account?", "You will lose access to your account on ${client.server.label}. This cannot be undone.",
+        if (askDelete) Confirm("Delete your Sure account?", "This permanently deletes your account and its associated data on ${client.server.label}, then signs you out here. This cannot be undone.",
             "Delete account", { askDelete = false }) { askDelete = false; model.logout(delete = true) }
     }
 }

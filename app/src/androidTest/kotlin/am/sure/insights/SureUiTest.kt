@@ -52,6 +52,7 @@ class SureUiTest {
     }
     private val watchPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
     @Volatile private var entitled = true
+    @Volatile private var providerReply: String? = null
     @Volatile private var readiness = ModelAvailability.Available
     @Volatile private var downloadAttempts = 0
     @Volatile private var waitForModel = false
@@ -78,7 +79,10 @@ class SureUiTest {
         }
         val local = LocalChats(storage, assistant, clock)
         val watch = WatchSharing(storage, WatchTransport { watchPackets.add(it) }, clock, { connection.currentId })
-        val browser = BrowserAuth { _, _ -> throw Failure(Problem.Browser) }
+        val browser = BrowserAuth { url, loopback ->
+            if (loopback || !url.startsWith("https://sure.example/auth/mobile/oidc?")) throw Failure(Problem.Browser)
+            providerReply ?: throw Failure(Problem.Browser)
+        }
         ui.runOnUiThread {
             val host = ui.activity
             host.enableEdgeToEdge()
@@ -639,6 +643,101 @@ class SureUiTest {
         await("On this device").assertIsNotEnabled()
         await("Try the demo").assertIsEnabled()
         assertTrue(server.requests.isEmpty())
+    }
+
+    private fun developerLogin() {
+        launch()
+        tap("Get started")
+        tap("My Sure server")
+        field("Server address", "sure.example")
+        tap("Connect")
+        await("Email")
+    }
+
+    @Test fun signUpValidatesLocallyAndDeletionWaitsForServerConfirmation() {
+        developerLogin()
+        tap("More options")
+        tap("Create an account")
+        field("Email", "sample@example.invalid")
+        field("Password", "short")
+        tap("Create account")
+        await("Use at least eight characters in your password.")
+        assertFalse(server.requests.contains("POST auth/signup"))
+        field("Password", "Example9!")
+        tap("Create account")
+        tap("Open Sure")
+        assertEquals(1, server.requests.count { it == "POST auth/signup" })
+        tap("More")
+        tap("Settings")
+        tap("Account")
+        tap("Delete account")
+        await("Delete your Sure account?")
+        assertFalse(server.requests.contains("DELETE users/me"))
+        ui.onAllNodesWithText("Delete account").onLast().performClick()
+        await("Check the details and try again.")
+        assertNotNull(model.client)
+        server.allowDeletion = true
+        tap("Delete account")
+        await("Delete your Sure account?")
+        ui.onAllNodesWithText("Delete account").onLast().performClick()
+        await("Get started")
+        assertNull(model.client)
+        assertEquals(2, server.requests.count { it == "DELETE users/me" })
+        assertTrue(storage.map.keys.all { it == "installation" })
+    }
+
+    @Test fun providerWithoutCreationPermissionOffersOnlyLinking() {
+        server.offerSso = true
+        providerReply = "sureapp://oauth/callback?status=account_not_linked&linking_code=sample&email=a%40example.invalid"
+        developerLogin()
+        tap("More options")
+        tap("Sample provider")
+        await("Link your account")
+        await("a@example.invalid")
+        ui.onNodeWithText("Create a new account instead").assertDoesNotExist()
+        field("Password", "sample")
+        tap("Link account")
+        tap("Open Sure")
+        await("Net worth")
+        assertEquals(1, server.requests.count { it == "POST auth/sso_link" })
+        assertFalse(server.requests.contains("POST auth/sso_create_account"))
+    }
+
+    @Test fun providerCreationRequiresServerPermissionAndExplicitSelection() {
+        server.offerSso = true
+        providerReply = "sureapp://oauth/callback?status=account_not_linked&linking_code=sample&allow_account_creation=true"
+        developerLogin()
+        tap("More options")
+        tap("Sample provider")
+        await("Link your account")
+        assertFalse(server.requests.contains("POST auth/sso_create_account"))
+        field("First name", "Taylor")
+        tap("Create a new account instead")
+        tap("Open Sure")
+        await("Net worth")
+        assertEquals(1, server.requests.count { it == "POST auth/sso_create_account" })
+        assertFalse(server.requests.contains("POST auth/sso_link"))
+    }
+
+    @Test fun aiUsesTheConfirmedValueAndDoesNotOfferAccountDeletionOnDemo() {
+        demo()
+        tap("More")
+        tap("Settings")
+        tap("Account")
+        ui.onNodeWithText("Delete account").assertDoesNotExist()
+        tap("Enable AI on Sure")
+        assertFalse(server.requests.contains("PATCH auth/enable_ai"))
+        tap("Enable AI")
+        await("Sure says AI is still off for your account.")
+        server.allowAi = true
+        tap("Enable AI on Sure")
+        tap("Enable AI")
+        await("Sure confirmed that AI is enabled.")
+        icon("Back")
+        tap("Account")
+        await("Sure confirmed that AI is enabled.")
+        ui.onNodeWithText("Enable AI on Sure").assertDoesNotExist()
+        assertEquals(2, server.requests.count { it == "PATCH auth/enable_ai" })
     }
 
     @Test fun signInWithCode() {

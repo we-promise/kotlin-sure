@@ -4,6 +4,7 @@ import am.sure.core.api.*
 import am.sure.core.domain.*
 import am.sure.core.session.*
 import am.sure.core.reporting.*
+import am.sure.insights.design.ActionState
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -67,9 +68,15 @@ class SureModel(
     var tab by mutableStateOf(Tab.Home)
         private set
     private val stacks = mutableStateMapOf<Tab, List<Screen>>()
-    private var editorScope: CoroutineScope? = null
+    private var connectionScope: CoroutineScope? = null
     val stack: List<Screen> get() = stacks[tab].orEmpty()
     var lastTransactionAccount by mutableStateOf<String?>(null)
+        private set
+    var aiAction by mutableStateOf<ActionState?>(null)
+        private set
+    var aiEnabled by mutableStateOf<Boolean?>(null)
+        private set
+    var deletionProblem by mutableStateOf<Problem?>(null)
         private set
     var watchStatus by mutableStateOf(WatchStatus())
         private set
@@ -303,8 +310,11 @@ class SureModel(
         filters.clear()
         resources.forEach { it.clear() }
         periods = HomePeriods(LocalDate.now(clock))
-        editorScope?.cancel()
-        editorScope = null
+        connectionScope?.cancel()
+        connectionScope = null
+        aiAction = null
+        aiEnabled = null
+        deletionProblem = null
         stacks.clear()
         tab = Tab.Home
         chat?.close()
@@ -318,7 +328,9 @@ class SureModel(
     ) {
         resetFinancialState()
         client = value
-        editorScope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
+        val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
+        connectionScope = scope
+        aiAction = ActionState(scope)
         chat = ChatState(value.chats, localChats.forSession(value), clock, viewModelScope)
         transfers = FileTransfers(value, documents, viewModelScope) { job ->
             if (client === value) {
@@ -478,7 +490,7 @@ class SureModel(
 
     fun openEditor(entry: Transaction? = null, accountId: String? = null) {
         val api = client ?: return
-        val scope = editorScope ?: return
+        val scope = connectionScope ?: return
         val account = accountId ?: lastTransactionAccount ?: accounts.value?.singleOrNull()?.id
         val draft = TransactionDraft(entry, account, today, api.transactions, scope) { source, id, result ->
             if (client === api && api.isCurrent()) {
@@ -595,8 +607,27 @@ class SureModel(
         }
     }
 
+    fun enableAi() {
+        val api = client ?: return
+        val action = aiAction ?: return
+        if (action.busy || busy || aiEnabled == true) return
+        aiEnabled = null
+        action.submit({ api.enableAi() }) { result ->
+            if (client === api && api.isCurrent()) aiEnabled = result
+        }
+    }
+
     fun logout(delete: Boolean = false) = attempt {
-        if (delete) io { client?.deleteAccount() }
+        if (delete) {
+            val api = client ?: return@attempt
+            deletionProblem = null
+            try {
+                io { api.deleteAccount() }
+            } catch (error: Failure) {
+                if (client === api) deletionProblem = error.problem
+                return@attempt
+            }
+        }
         preferenceJob?.join()
         watchJob?.join()
         resetFinancialState()
