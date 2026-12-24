@@ -40,6 +40,17 @@ class LocalChats private constructor(
         version++
     }
 
+    suspend fun availability(): ModelAvailability {
+        owner?.current()
+        return assistant.availability().also { owner?.current() }
+    }
+
+    /** This operation has no question, conversation or financial context. */
+    suspend fun download(progress: suspend (Long, Long?) -> Unit): ModelAvailability {
+        owner?.current()
+        return assistant.download(progress).also { owner?.current() }
+    }
+
     suspend fun list() = lock.withLock { load().map { it.chat } }
 
     suspend fun open(id: String) = lock.withLock {

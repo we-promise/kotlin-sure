@@ -60,8 +60,9 @@ fun Chat(model: SureModel, client: SureClient) {
                 }
                 val scroll = rememberLazyListState()
                 val messages = thread?.messages.orEmpty()
-                LaunchedEffect(thread?.chat?.id, messages.size, state.sending, state.problem) {
-                    if (messages.isNotEmpty()) scroll.scrollToItem(messages.size + 1)
+                LaunchedEffect(thread?.chat?.id, messages.size, state.sending, state.problem, state.modelStatus) {
+                    if (messages.isNotEmpty() || state.modelStatus != null || state.problem != null)
+                        scroll.scrollToItem(messages.size + 1)
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll,
                     contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -79,6 +80,7 @@ fun Chat(model: SureModel, client: SureClient) {
                     items(messages, key = { it.id }) { message -> Bubble(message) }
                     item {
                         if (state.sending) ReplyPending()
+                        if (device && state.modelStatus != null) ModelSetup(state)
                         val issue = state.problem
                         if (issue == Problem.Unavailable && device) {
                             Caption("The on-device model isn’t available. Your message stayed on this device.")
@@ -97,6 +99,32 @@ fun Chat(model: SureModel, client: SureClient) {
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Ink.chat, contentColor = Ink.onChat)) {
                     Icon(painterResource(R.drawable.icon_send), "Send")
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModelSetup(state: ChatState) {
+    Panel {
+        when {
+            state.preparing -> {
+                Caption("Preparing the on-device model")
+                val progress = state.downloadProgress
+                if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth()) else Loading(1)
+                Caption("Android may continue downloading after you leave.")
+                TextButton(state::stopWaiting) { Text("Stop waiting") }
+            }
+            state.modelStatus == ModelAvailability.Unsupported ->
+                Caption("The on-device model isn’t available. Your message stayed on this device.")
+            state.modelStatus == ModelAvailability.Available ->
+                Caption("The model is ready. Tap Send to ask your question.")
+            else -> {
+                if (state.downloadFailed) Caption("The model wasn’t ready. Check your connection and device storage.")
+                val underway = state.modelStatus == ModelAvailability.Downloading
+                Caption(if (underway) "Android is downloading the model. Your question has not been sent."
+                    else "This device needs a model from Google. The download may use mobile data. Your draft stays here.")
+                MainButton(if (underway) "Check download" else "Download on-device model", click = state::download)
             }
         }
     }

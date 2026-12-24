@@ -45,12 +45,29 @@ class SureUiTest {
     }
     private val watchPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
     @Volatile private var entitled = true
+    @Volatile private var readiness = ModelAvailability.Available
+    @Volatile private var downloadAttempts = 0
+    @Volatile private var waitForModel = false
+    @Volatile private var failDownload = false
+    @Volatile private var localQuestions = 0
 
     private fun launch(expected: String = "Get started", reporting: Reporting = Reporting(storage), spanish: Boolean = false) {
         val connection = Connection(storage, BackendAccess { entitled }, "test", "test", clock, { UUID.randomUUID().toString() }, server)
-        val assistant = DeviceAssistant { _, _, facts ->
-            if ("Net worth" !in facts) throw Failure(Problem.Unavailable)
-            "A reply on this device"
+        val assistant = object : DeviceAssistant {
+            override suspend fun availability() = readiness
+            override suspend fun download(progress: suspend (Long, Long?) -> Unit): ModelAvailability {
+                downloadAttempts++
+                progress(10L, 100L)
+                if (waitForModel) kotlinx.coroutines.awaitCancellation()
+                if (failDownload) throw Failure(Problem.Unavailable)
+                readiness = ModelAvailability.Available
+                return readiness
+            }
+            override suspend fun respond(question: String, previous: List<Message>, context: String): String {
+                if ("Net worth" !in context) throw Failure(Problem.Unavailable)
+                localQuestions++
+                return "A reply on this device"
+            }
         }
         val local = LocalChats(storage, assistant, clock)
         val watch = WatchSharing(storage, WatchTransport { watchPackets.add(it) }, clock, { connection.currentId })
@@ -84,7 +101,7 @@ class SureUiTest {
     }
 
     private fun tap(label: String) {
-        val target = (hasText(label) or hasContentDescription(label)) and hasClickAction()
+        val target = (hasText(label) or hasContentDescription(label)) and hasClickAction() and isEnabled()
         ui.waitUntil(8_000) { ui.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
         val node = ui.onAllNodes(target).onFirst()
         if (!node.isDisplayed()) node.performScrollTo()
@@ -254,6 +271,58 @@ class SureUiTest {
         }
     }
 
+    @Test fun downloadingTheDeviceModelDoesNotSendTheDraft() {
+        readiness = ModelAvailability.Downloadable
+        demo()
+        tap("Chat")
+        tap("This device")
+        ui.onNode(hasSetTextAction()).performTextInput("Private local question")
+        icon("Send")
+        await("Download on-device model")
+        assertEquals(0, downloadAttempts)
+        assertEquals(0, localQuestions)
+        tap("Download on-device model")
+        await("The model is ready. Tap Send to ask your question.")
+        assertEquals(1, downloadAttempts)
+        assertEquals(0, localQuestions)
+        ui.onNode(hasSetTextAction()).assertTextContains("Private local question")
+        assertNull(model.chat?.detail)
+        icon("Send")
+        ui.waitUntil(5_000) { model.chat?.detail?.messages?.size == 2 }
+        assertEquals(1, localQuestions)
+        assertFalse(server.sent)
+        assertFalse(server.requests.contains("POST chats"))
+    }
+
+    @Test fun interruptedOrUnavailableModelKeepsTheQuestionLocal() {
+        readiness = ModelAvailability.Downloading
+        waitForModel = true
+        demo()
+        tap("Chat")
+        tap("This device")
+        ui.onNode(hasSetTextAction()).performTextInput("Unsent")
+        icon("Send")
+        tap("Check download")
+        await("Stop waiting")
+        ui.waitUntil(5_000) { model.chat?.downloadProgress == 0.1f }
+        tap("Stop waiting")
+        await("Check download")
+        assertFalse(model.chat!!.downloadFailed)
+        waitForModel = false
+        failDownload = true
+        tap("Check download")
+        await("The model wasn’t ready. Check your connection and device storage.")
+        readiness = ModelAvailability.Unsupported
+        icon("Send")
+        await("The on-device model isn’t available. Your message stayed on this device.")
+        ui.onNode(hasSetTextAction()).assertTextContains("Unsent")
+        assertEquals(2, downloadAttempts)
+        assertEquals(0, localQuestions)
+        assertNull(model.chat?.detail)
+        assertFalse(server.requests.contains("POST chats"))
+        assertFalse(server.sent)
+    }
+
     @Test fun destinationStaysWithChat() {
         demo()
         tap("Chat")
@@ -351,10 +420,12 @@ class SureUiTest {
         tap("Empezar")
         tap("Mi servidor de Sure")
         field("Dirección del servidor", "http://example.invalid")
+        ui.waitUntil(5_000) { model.addressText == "http://example.invalid" }
         tap("Conectar")
         await("Introduce una dirección HTTPS sin credenciales, parámetros de consulta ni fragmentos.")
         assertTrue(server.requests.isEmpty())
         field("Dirección del servidor", "private.example")
+        ui.waitUntil(5_000) { model.addressText == "private.example" && model.problem == null }
         tap("Conectar")
         await("Correo electrónico")
         await("Contraseña")

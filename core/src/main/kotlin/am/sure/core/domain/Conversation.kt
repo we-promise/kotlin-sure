@@ -16,6 +16,11 @@ import java.time.Instant
 @Serializable data class Message(val id: String, val text: String, val fromUser: Boolean, val sent: Instant)
 @Serializable data class ThreadDetail(val chat: Conversation, val messages: List<Message>)
 
+enum class ModelAvailability { Available, Downloadable, Downloading, Unsupported }
+
 fun interface DeviceAssistant {
+    suspend fun availability(): ModelAvailability = ModelAvailability.Available
+    suspend fun download(progress: suspend (received: Long, total: Long?) -> Unit): ModelAvailability =
+        ModelAvailability.Unsupported
     suspend fun respond(question: String, previous: List<Message>, context: String): String
 }

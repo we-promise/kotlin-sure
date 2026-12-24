@@ -36,19 +36,30 @@ class ChatState(
     var lastActivity: Instant? = null
         private set
 
-    val busy get() = sending || opening
+    var modelStatus by mutableStateOf<ModelAvailability?>(null)
+        private set
+    var preparing by mutableStateOf(false)
+        private set
+    var downloadProgress by mutableStateOf<Float?>(null)
+        private set
+    var downloadFailed by mutableStateOf(false)
+        private set
+    private var downloadJob: Job? = null
+    val busy get() = sending || opening || preparing
     fun close() = scope.cancel()
     suspend fun localHistory() = local.list()
 
     fun choose(value: Destination) {
         if (busy || detail != null) return
         destination = value
+        resetDownload()
         problem = null
     }
 
     fun start() {
         if (busy) return
         destination = Destination.Server
+        resetDownload()
         detail = null
         draft = ""
         problem = null
@@ -63,6 +74,7 @@ class ChatState(
 
     private fun accept(thread: ThreadDetail) {
         detail = thread
+        resetDownload()
         destination = thread.chat.destination
         lastActivity = clock.instant()
     }
@@ -91,16 +103,57 @@ class ChatState(
         }
     }
 
+    private fun resetDownload() {
+        modelStatus = null
+        downloadProgress = null
+        downloadFailed = false
+    }
+
+    fun stopWaiting() { downloadJob?.cancel() }
+
+    fun download() {
+        if (busy || destination != Destination.Device ||
+            modelStatus !in listOf(ModelAvailability.Downloadable, ModelAvailability.Downloading)) return
+        preparing = true
+        downloadFailed = false
+        downloadProgress = null
+        downloadJob = scope.launch {
+            try {
+                modelStatus = withContext(io) {
+                    local.download { done, total ->
+                        withContext(main) {
+                            downloadProgress = total?.takeIf { it > 0 }?.let {
+                                (done.toFloat() / it).coerceIn(0f, 1f)
+                            }
+                        }
+                    }
+                }
+            } catch (_: Failure) {
+                downloadFailed = true
+            } finally {
+                preparing = false
+            }
+        }
+    }
+
     fun send(localContext: () -> String) {
         val text = draft.trim()
         if (text.isEmpty() || busy) return
         val chat = detail
         val target = chat?.chat?.destination ?: destination
-        val facts = if (target == Destination.Device) localContext() else ""
+        resetDownload()
         sending = true
         problem = null
         scope.launch {
             try {
+                if (target == Destination.Device) {
+                    val status = withContext(io) { local.availability() }
+                    if (status != ModelAvailability.Available) {
+                        modelStatus = status
+                        return@launch
+                    }
+                }
+                val facts = if (target == Destination.Device) localContext() else ""
                 val result = withContext(io) {
                     when (target) {
                         Destination.Device -> local.send(chat?.chat?.id, text, facts)

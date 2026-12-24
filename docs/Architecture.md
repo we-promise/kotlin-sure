@@ -51,7 +51,7 @@ The document picker grants access to the file the person selects. CSV imports ac
 
 ## Chat and privacy
 
-A thread stays with the destination chosen before its first message. Sure chat uses the connected server and its configured AI provider. A separate [ML Kit on-device adapter](https://developers.google.com/ml-kit/genai/prompt/android) checks local model availability and never forwards a local question to Sure. The device prompt uses bounded downloaded context only on an explicit send. Local history belongs to the verified connection. Logging out or replacing it clears that history.
+A thread stays with the destination chosen before its first message. Sure chat uses the connected server and its configured AI provider. A separate [ML Kit on-device adapter](https://developers.google.com/ml-kit/genai/prompt/android) checks local model availability and never forwards a local question to Sure. If the model needs a download, Android asks first, displays available progress and lets the person stop waiting. This operation carries no prompt. Once the model is ready, the person must tap Send again. Only that explicit send builds the prompt with bounded downloaded context. Local history belongs to the verified connection. Logging out or replacing it clears that history.
 
 **Hide amounts** blurs figures on API 31 and later and masks them on older devices. TalkBack retains the text. Insight and chat prose conceal words containing digits. The setting is a visual privacy control. It does not remove the underlying financial data.
 
