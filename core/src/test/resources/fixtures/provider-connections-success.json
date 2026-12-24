@@ -1,0 +1,100 @@
+{
+  "data": [
+    {
+      "id": "00000000-0000-4000-8000-00000000c001",
+      "provider": "plaid",
+      "provider_type": "PlaidItem",
+      "name": "Plaid connection",
+      "status": "good",
+      "requires_update": false,
+      "credentials_configured": true,
+      "scheduled_for_deletion": false,
+      "pending_account_setup": false,
+      "institution": { "name": "First Harbor Bank", "domain": "firstharbor.example", "url": null },
+      "accounts": {
+        "total_count": 4, "linked_count": 3, "unlinked_count": 1,
+        "linked_account_ids": ["00000000-0000-4000-8000-00000000a001", "00000000-0000-4000-8000-00000000a002"]
+      },
+      "sync": {
+        "syncing": false,
+        "status_summary": "3 accounts synced",
+        "last_synced_at": "2026-09-14T03:00:00Z",
+        "latest": {
+          "id": "00000000-0000-4000-8000-00000000d001",
+          "status": "completed",
+          "created_at": "2026-09-14T02:59:00Z",
+          "syncing_at": "2026-09-14T02:59:01Z",
+          "completed_at": "2026-09-14T03:00:00Z",
+          "failed_at": null,
+          "error": null
+        }
+      },
+      "created_at": "2026-01-02T10:00:00Z",
+      "updated_at": "2026-09-14T03:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000c002",
+      "provider": "simplefin",
+      "provider_type": "SimplefinItem",
+      "name": "SimpleFIN",
+      "status": "good",
+      "requires_update": false,
+      "credentials_configured": true,
+      "scheduled_for_deletion": false,
+      "pending_account_setup": false,
+      "institution": { "name": "Coastal Credit Union", "domain": null, "url": null },
+      "accounts": {
+        "total_count": 2, "linked_count": 2, "unlinked_count": 0,
+        "linked_account_ids": ["00000000-0000-4000-8000-00000000a002", "00000000-0000-4000-8000-00000000a003"]
+      },
+      "sync": {
+        "syncing": false,
+        "status_summary": null,
+        "last_synced_at": "2026-09-11T08:30:00Z",
+        "latest": {
+          "id": "00000000-0000-4000-8000-00000000d002",
+          "status": "failed",
+          "created_at": "2026-09-14T01:00:00Z",
+          "syncing_at": "2026-09-14T01:00:01Z",
+          "completed_at": null,
+          "failed_at": "2026-09-14T01:00:09Z",
+          "error": { "present": true, "message": "Provider sync failed" }
+        }
+      },
+      "created_at": "2026-02-02T10:00:00Z",
+      "updated_at": "2026-09-14T01:00:09Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000c003",
+      "provider": "lunchflow",
+      "provider_type": "LunchflowItem",
+      "name": "Lunch Flow",
+      "status": "requires_update",
+      "requires_update": true,
+      "credentials_configured": true,
+      "scheduled_for_deletion": false,
+      "pending_account_setup": true,
+      "institution": { "name": null, "domain": null, "url": null },
+      "accounts": { "total_count": 1, "linked_count": 0, "unlinked_count": 1, "linked_account_ids": [] },
+      "sync": { "syncing": true, "status_summary": null, "last_synced_at": null, "latest": null },
+      "created_at": "2026-03-02T10:00:00Z",
+      "updated_at": "2026-09-13T10:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000c004",
+      "provider": "plaid",
+      "provider_type": "PlaidItem",
+      "name": "Old bank",
+      "status": "good",
+      "requires_update": false,
+      "credentials_configured": true,
+      "scheduled_for_deletion": true,
+      "pending_account_setup": false,
+      "institution": { "name": "Old Bank", "domain": null, "url": null },
+      "accounts": { "total_count": 1, "linked_count": 0, "unlinked_count": 1, "linked_account_ids": [] },
+      "sync": { "syncing": false, "status_summary": null, "last_synced_at": null, "latest": null },
+      "created_at": "2025-03-02T10:00:00Z",
+      "updated_at": "2026-09-01T10:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": "00000000-0000-4000-8000-00000000c001",
+      "provider": "plaid",
+      "provider_type": "PlaidItem",
+      "name": "Plaid connection",
+      "status": "good",
+      "requires_update": false,
+      "credentials_configured": true,
+      "scheduled_for_deletion": false,
+      "pending_account_setup": false,
+      "institution": { "name": "First Harbor Bank", "domain": "firstharbor.example", "url": null },
+      "accounts": { "total_count": 4, "linked_count": 3, "unlinked_count": 1, "linked_account_ids": ["not-an-id"] },
+      "sync": { "syncing": false, "status_summary": null, "last_synced_at": "2026-09-14T03:00:00Z", "latest": null },
+      "created_at": "2026-01-02T10:00:00Z",
+      "updated_at": "2026-09-14T03:00:00Z"
+    }
+  ]
+}

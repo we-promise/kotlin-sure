@@ -1,0 +1,117 @@
+{
+  "basis": "net_by_category",
+  "income": "3000.0",
+  "spending": "1200.0",
+  "invested": "500.0",
+  "net_savings": "1800.0",
+  "nodes": [
+    {
+      "id": "cash_flow_node",
+      "name": "Cash Flow",
+      "kind": "cash_flow",
+      "value": "3000.0",
+      "percentage": "100.0",
+      "category_id": null,
+      "filter_value": null,
+      "color": null
+    },
+    {
+      "id": "income_20000000-0000-0000-0000-000000000004",
+      "name": "Salary",
+      "kind": "income",
+      "value": "3000.0",
+      "percentage": "100.0",
+      "category_id": "20000000-0000-0000-0000-000000000004",
+      "filter_value": "Salary",
+      "color": "#10A861"
+    },
+    {
+      "id": "expense_20000000-0000-0000-0000-000000000001",
+      "name": "Housing",
+      "kind": "expense",
+      "value": "1000.0",
+      "percentage": "83.33",
+      "category_id": "20000000-0000-0000-0000-000000000001",
+      "filter_value": "Housing",
+      "color": "#6172F3"
+    },
+    {
+      "id": "expense_sub_20000000-0000-0000-0000-000000000002",
+      "name": "Rent",
+      "kind": "expense",
+      "value": "800.0",
+      "percentage": "80.0",
+      "category_id": "20000000-0000-0000-0000-000000000002",
+      "filter_value": "Rent",
+      "color": "#6172F3"
+    },
+    {
+      "id": "expense_20000000-0000-0000-0000-000000000003",
+      "name": "Food",
+      "kind": "expense",
+      "value": "200.0",
+      "percentage": "16.67",
+      "category_id": "20000000-0000-0000-0000-000000000003",
+      "filter_value": "Food",
+      "color": "#F79009"
+    },
+    {
+      "id": "invested_node",
+      "name": "Invested",
+      "kind": "invested",
+      "value": "500.0",
+      "percentage": "16.67",
+      "category_id": null,
+      "filter_value": null,
+      "color": "#0d9488"
+    },
+    {
+      "id": "surplus_node",
+      "name": "Surplus",
+      "kind": "surplus",
+      "value": "1300.0",
+      "percentage": "43.33",
+      "category_id": null,
+      "filter_value": null,
+      "color": null
+    }
+  ],
+  "links": [
+    {
+      "source": 1,
+      "target": 0,
+      "value": "3000.0",
+      "percentage": "100.0"
+    },
+    {
+      "source": 0,
+      "target": 2,
+      "value": "1000.0",
+      "percentage": "83.33"
+    },
+    {
+      "source": 2,
+      "target": 3,
+      "value": "800.0",
+      "percentage": "80.0"
+    },
+    {
+      "source": 0,
+      "target": 4,
+      "value": "200.0",
+      "percentage": "16.67"
+    },
+    {
+      "source": 0,
+      "target": 5,
+      "value": "500.0",
+      "percentage": "16.67"
+    },
+    {
+      "source": 0,
+      "target": 6,
+      "value": "1300.0",
+      "percentage": "43.33"
+    }
+  ]
+}

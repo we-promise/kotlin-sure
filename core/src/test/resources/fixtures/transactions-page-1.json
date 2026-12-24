@@ -1,0 +1,75 @@
+{
+  "transactions": [
+    {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "date": "2026-08-27",
+      "amount": "$52.40",
+      "amount_cents": 5240,
+      "signed_amount_cents": -5240,
+      "currency": "USD",
+      "name": "Neighborhood Market",
+      "notes": "Weekly groceries",
+      "external_id": null,
+      "source": null,
+      "user_modified": false,
+      "classification": "expense",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000101",
+        "name": "Everyday Checking",
+        "account_type": "depository"
+      },
+      "category": {
+        "id": "00000000-0000-4000-8000-000000000301",
+        "name": "Groceries",
+        "color": "#4CAF50",
+        "icon": "shopping-cart"
+      },
+      "merchant": {
+        "id": "00000000-0000-4000-8000-000000000401",
+        "name": "Neighborhood Market",
+        "logo_url": "https://sure.example/api/v1/merchants/00000000-0000-4000-8000-000000000401/logo?v=fixture-checksum"
+      },
+      "tags": [
+        {
+          "id": "00000000-0000-4000-8000-000000000501",
+          "name": "Essential",
+          "color": "#2196F3"
+        }
+      ],
+      "transfer": null,
+      "created_at": "2026-08-27T16:00:00Z",
+      "updated_at": "2026-08-27T16:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000202",
+      "date": "2026-08-25",
+      "amount": "$2,500.00",
+      "amount_cents": 250000,
+      "signed_amount_cents": 250000,
+      "currency": "USD",
+      "name": "Monthly Pay",
+      "notes": null,
+      "external_id": "synthetic-pay-2026-08",
+      "source": "fixture",
+      "user_modified": false,
+      "classification": "income",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000101",
+        "name": "Everyday Checking",
+        "account_type": "depository"
+      },
+      "category": null,
+      "merchant": null,
+      "tags": [],
+      "transfer": null,
+      "created_at": "2026-08-25T09:00:00Z",
+      "updated_at": "2026-08-25T09:00:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "per_page": 2,
+    "total_count": 3,
+    "total_pages": 2
+  }
+}
