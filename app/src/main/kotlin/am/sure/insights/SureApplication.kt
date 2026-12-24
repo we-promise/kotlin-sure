@@ -21,5 +21,5 @@ class SureApplication : Application() {
     val watch by lazy {
         am.sure.core.session.WatchSharing(vault, am.sure.insights.platform.WearDataLayer(this), clock, { connection.currentId })
     }
-    val localChats by lazy { LocalChats(vault, OnDeviceAssistant(), clock) }
+    val localChats by lazy { LocalChats(vault, OnDeviceAssistant(this), clock) }
 }

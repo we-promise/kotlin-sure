@@ -70,7 +70,7 @@ fun Chat(model: SureModel, client: SureClient) {
                             Panel {
                                 Tile(if (device) R.drawable.icon_device else R.drawable.icon_server, color = Ink.chat)
                                 Heading(if (device) "Ask on this device" else "Ask Sure")
-                                Caption(if (device) "Your question and a snapshot of downloaded data stay on this device. Requires a supported on-device model."
+                                Caption(if (device) "A supported local model uses your question and a snapshot of downloaded data on this device. Google ML Kit collects usage and diagnostic metrics."
                                     else "Your messages go to ${client.server.label} and its configured AI provider.")
                                 if (client.server.isDemo && !device) Caption("This is a public demo. Keep personal details out of the chat.")
                             }

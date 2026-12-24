@@ -4,13 +4,18 @@ import am.sure.core.api.Failure
 import am.sure.core.api.Problem
 import am.sure.core.domain.DeviceAssistant
 import am.sure.core.domain.Message
+import android.content.Context
+import com.google.mlkit.common.MlKit
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import kotlinx.coroutines.CancellationException
 
-class OnDeviceAssistant : DeviceAssistant {
+class OnDeviceAssistant(context: Context) : DeviceAssistant {
+    private val prepare = lazy { MlKit.initialize(context) }
+
     override suspend fun respond(question: String, previous: List<Message>, context: String): String {
         try {
+            prepare.value
             val model = Generation.getClient()
             try {
                 if (model.checkStatus() != FeatureStatus.AVAILABLE) throw Failure(Problem.Unavailable)
