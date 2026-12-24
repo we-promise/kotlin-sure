@@ -19,7 +19,7 @@ Screens below are from Android emulators using fictional records.
 | Plan | Current budget, amounts left, independent whole-month figures, category details and progress | Read-only as required by the pinned contract. |
 | Chat | Server conversations and separate on-device history, grouped list, rename, delete, ten-minute resume, bounded reply polling, optional model download with separate Send | Actual model downloads and generation need verification on a supported device. Emulator tests inject an assistant. |
 | Accounts | Grouped balances, bank status by linked IDs, 31-day account activity, balance history and recorded values | No account creation or editing outside the recorded values API. |
-| Bills | Payment matching, manual creation, suggestions, tracking, edits, stop and delete | Monthly payment matching uses Sure transactions. |
+| Bills | Payment matching, per-currency totals, payment detail, recurring income, manual creation, suggestions, tracking, edits, stop and delete | Payment matching uses Sure transactions. An unavailable payment history leaves the status unknown. |
 | Investments | Holdings by account, trades over the last year, security facts, 90-day prices, buy and sell entry and changes | Server price and value strings stay opaque. |
 | Other data | Rules and runs, sync status, tags, transfers and rejected transfers, CSV imports, archive restore, export request and download | File and sync-history bounds are described in [Architecture](Architecture.md). |
 | Settings | Server and verified key replacement, account actions, turn on AI, delete account, amount privacy, eight launcher icons, development information, optional privacy controls, version and logout | No production subscription or diagnostics SDK configuration. |

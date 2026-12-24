@@ -35,6 +35,21 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var overviewFailed = false
     @Volatile var rejected = false
     @Volatile var rejectAcknowledgment = false
+    @Volatile var monthlyBills = false
+    @Volatile var paymentsUnavailable = false
+    private val recurring = JSONArray().apply {
+        fun add(number: Int, name: String, cents: Int, day: Int, state: String = "active") {
+            put(JSONObject().put("id", "00000000-0000-4000-8000-000000000$number").put("name", name)
+                .put("amount_cents", cents).put("currency", "USD").put("expected_day_of_month", day)
+                .put("next_expected_date", "2024-03-$day").put("status", state).put("occurrence_count", 4)
+                .put("account", JSONObject().put("id", "00000000-0000-4000-8000-000000000101")
+                    .put("name", "Everyday Checking")))
+        }
+        add(751, "Market box", 5100, 15)
+        add(752, "Gym", 2800, 24)
+        add(753, "Salary", -250000, 13)
+        add(754, "Streaming", 995, 19, "suggested")
+    }
 
     private fun fixture(name: String) = assets.open("fixtures/$name.json").bufferedReader().use { it.readText() }
         .replace("2026-08-27", "2024-02-15").replace("2026-08-25", "2024-02-13").replace("2026-08-24", "2024-02-12")
@@ -93,6 +108,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
                 data.getJSONObject("pagination").put("per_page", 1).put("total_pages", 3)
                 json(data.toString())
             }
+            path == "transactions" && paymentsUnavailable -> json("{}", 503)
             path == "transactions" -> {
                 val data = JSONObject(fixture("transactions-page-$page"))
                 if (page == "1") savedName?.let { data.getJSONArray("transactions").getJSONObject(0).put("name", it) }
@@ -130,6 +146,17 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
             path.startsWith("tags/") && spec.method == Method.DELETE -> {
                 tagName = null
                 json("", 204)
+            }
+            path == "recurring_transactions" && monthlyBills -> json(
+                """{"recurring_transactions":$recurring,"pagination":{"page":1,"per_page":100,"total_count":4,"total_pages":1}}""")
+            path.startsWith("recurring_transactions/") && spec.method == Method.PATCH -> {
+                val item = (0 until recurring.length()).map(recurring::getJSONObject)
+                    .single { it.getString("id") == path.substringAfter('/') }
+                val fields = JSONObject(spec.body!!).getJSONObject("recurring_transaction")
+                if (rejected) json(fixture("error-validation"), 422) else {
+                    fields.keys().forEach { key -> item.put(key, fields.get(key)) }
+                    json(item.toString())
+                }
             }
             path == "tags" -> json(tagName?.let {
                 JSONArray().put(JSONObject().put("id", "00000000-0000-4000-8000-000000000501")

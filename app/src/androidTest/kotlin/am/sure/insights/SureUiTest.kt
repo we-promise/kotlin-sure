@@ -105,6 +105,10 @@ class SureUiTest {
         return ui.onAllNodes(match).onFirst()
     }
 
+    private fun awaitProse(label: String) {
+        ui.waitUntil(8_000) { ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun tap(label: String) {
         val target = (hasText(label) or hasContentDescription(label)) and hasClickAction() and isEnabled()
         ui.waitUntil(8_000) { ui.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
@@ -615,6 +619,58 @@ class SureUiTest {
         assertFalse(last.sharing)
         assertTrue(last.records.isEmpty())
         assertEquals(2, watchPackets.size)
+    }
+
+    @Test fun billsUseActualPaymentsHandleIncomeSeparatelyAndOpenThePayment() {
+        server.monthlyBills = true
+        demo()
+        tap("More")
+        tap("Bills")
+        await("Money coming in")
+        await("Still to pay in February")
+        await("$28.00")
+        val paid = hasText("Paid so far") and hasText("$52.40")
+        ui.onNode(paid).assertExists()
+        ui.onNode(hasText("Salary") and hasText("+$2,500.00")).assertExists()
+        ui.onNode(hasText("Market box") and hasText("$52.40")).assertExists()
+        capture("bills")
+        tap("Market box")
+        await("This month’s payment")
+        tap("Neighborhood Market")
+        ui.waitUntil(5_000) { model.stack.lastOrNull() is Screen.Detail }
+        awaitProse("Weekly groceries")
+    }
+
+    @Test fun billChecksRecoverAndConfirmedChangesReuseTheCompletedPaymentWindow() {
+        server.monthlyBills = true
+        demo()
+        server.paymentsUnavailable = true
+        tap("More")
+        tap("Bills")
+        await("Payment status unavailable")
+        await("Gym")
+        ui.onNodeWithText("Still to pay in February").assertDoesNotExist()
+        server.paymentsUnavailable = false
+        tap("Try again")
+        await("Paid so far")
+        val downloads = server.requests.count { it == "GET transactions" }
+        tap("Gym")
+        tap("Edit")
+        field("Day of month", "29")
+        field("Notes", "New membership")
+        tap("Save bill")
+        awaitProse("New membership")
+        await("Every month on day 29")
+        tap("Stop tracking")
+        await("Stop tracking this bill?")
+        tap("Stop tracking")
+        await("Every bill is paid")
+        tap("Suggested")
+        tap("Streaming")
+        tap("Track payment")
+        ui.waitUntil(5_000) { ui.onAllNodes(hasText("$9.95")).fetchSemanticsNodes().size >= 2 }
+        assertEquals(downloads, server.requests.count { it == "GET transactions" })
+        assertEquals(3, server.requests.count { it.startsWith("PATCH recurring_transactions/") })
     }
 
     @Test fun moreSectionsDistinguishEmptyReadsFromErrors() {

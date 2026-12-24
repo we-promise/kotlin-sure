@@ -49,6 +49,19 @@ class BillScheduleTest {
         assertEquals(results, BillSchedule.statuses(results.map { it.bill }, options.reversed(), date))
     }
 
+    @Test fun monthlyTotalsIncludeActualPaymentAndNeverCombineCurrenciesOrIncome() {
+        val paid = BillStatus(due, date, payment(302, 12, 9864))
+        val waiting = BillStatus(due.copy(id = id(2)), date, null)
+        val paycheck = BillStatus(due.copy(id = id(3), income = true), date, payment(303, 12, type = Nature.Income))
+        fun other(number: Int, code: String) = BillStatus(
+            due.copy(id = id(number), amount = Money.minor(1_234, code)), date, null)
+        val summary = MonthlyBills(listOf(waiting, paid, paycheck, other(4, "EUR"), other(5, "JPY"), other(6, "JPY")))
+        assertEquals(listOf(Money.minor(9864, "USD")), summary.paidSoFar)
+        assertEquals(listOf(Money.minor(2468, "JPY"), Money.minor(1234, "EUR"), Money.minor(10000, "USD")), summary.toPay)
+        assertEquals(listOf(paycheck), summary.incoming)
+        assertEquals(Money.minor(-9864, "USD"), paid.paidBy!!.money)
+    }
+
     @Test fun suggestionsAreDeduplicatedByAccountAmountCurrencyAndDay() {
         val suggestion = due.copy(id = id(2), status = Bill.Status.Suggested)
         val other = suggestion.copy(id = id(3), day = 1)
@@ -71,6 +84,9 @@ class BillScheduleTest {
         assertEquals(13, update.day)
         assertEquals(setOf("expected_day_of_month"), sent().keys)
         fails(Problem.InvalidInput) { bills.edit(update, 12, created.next, false, "file:///private", "") }
+        val prior = fake.calls.size
+        assertEquals(update, bills.edit(update, update.day, update.next, update.autopay, "  ", "  "))
+        assertEquals(prior, fake.calls.size)
         fake.reply(response(body.replace("active", "inactive")))
         assertEquals(Bill.Status.Inactive, bills.track(update, false).status)
         assertEquals(setOf("status"), sent().keys)

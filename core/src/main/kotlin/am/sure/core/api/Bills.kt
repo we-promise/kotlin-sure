@@ -33,13 +33,15 @@ class Bills internal constructor(private val auth: Authorized) {
 
     suspend fun edit(bill: Bill, day: Int, next: LocalDate, autopay: Boolean, link: String, notes: String): Bill {
         validInput(day in 1..31 && (link.isBlank() || safeLink(link) != null))
-        return patch(bill, BillFields(
+        val changes = BillFields(
             expected_day_of_month = day.takeIf { it != bill.day },
             next_expected_date = next.takeIf { it != bill.next }?.toString(),
             autopay = autopay.takeIf { it != bill.autopay },
             payment_url = link.trim().takeIf { it != bill.link.orEmpty() },
             notes = notes.trim().takeIf { it != bill.notes.orEmpty() }?.let { if (it.isEmpty()) JsonNull else JsonPrimitive(it) },
-        ))
+        )
+        if (changes == BillFields()) return bill
+        return patch(bill, changes)
     }
 
     private suspend fun patch(bill: Bill, fields: BillFields): Bill {
@@ -62,7 +64,7 @@ private fun safeLink(raw: String): String? {
 }
 
 @Serializable private class BillBody(val recurring_transaction: BillFields)
-@Serializable private class BillFields(
+@Serializable private data class BillFields(
     val account_id: String? = null, val name: String? = null, val amount: JsonPrimitive? = null,
     val currency: String? = null, val expected_day_of_month: Int? = null, val last_occurrence_date: String? = null,
     val next_expected_date: String? = null, val status: String? = null, val manual: Boolean? = null,

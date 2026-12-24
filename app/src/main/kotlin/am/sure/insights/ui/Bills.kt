@@ -22,9 +22,6 @@ import java.time.LocalDate
 @Composable
 fun BillsPage(model: SureModel, client: SureClient) {
     var creating by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf<Bill?>(null) }
-    var suggestions by remember { mutableStateOf(false) }
-    val today = model.today
     Column {
         SectionHeader(model, "Bills") {
             Action("New bill", Icons.Default.Add) { creating = true }
@@ -32,43 +29,48 @@ fun BillsPage(model: SureModel, client: SureClient) {
         Page {
             Remote(client, model.refreshId, fetch = { client.bills.list() }) { initial ->
                 var list by remember(initial) { mutableStateOf(initial) }
+                var picked by remember { mutableStateOf<Bill?>(null) }
+                var suggestions by remember { mutableStateOf(false) }
+                val today = model.today
                 val suggested = remember(list) { BillSchedule.suggestions(list) }
-                val other = list.filter { !it.monthly && it.status == Bill.Status.Active }
-                if (suggested.isNotEmpty()) {
-                    Group { MenuRow("Suggested", "${suggested.size} recurring payments") { suggestions = true } }
+                val active = list.filter { it.status == Bill.Status.Active }
+                val monthly = active.filter { it.monthly }
+                val other = active.filterNot { it.monthly }
+                // An empty completed history is authoritative. An unavailable one is not.
+                // Keep a successful bill edit even when its first payment check fails.
+                val check = rememberAction()
+                var payments by remember(today) { mutableStateOf<List<Transaction>?>(null) }
+                fun checkPayments() = check.submit({
+                    val start = today.withDayOfMonth(1).minusDays(7)
+                    val read = client.transactions.history(History(start, today))
+                    read.fallback?.let { throw Failure(it) }
+                    read.value
+                }) { payments = it }
+                LaunchedEffect(monthly.isNotEmpty(), today) {
+                    if (monthly.isNotEmpty() && payments == null) checkPayments()
                 }
-                Heading("This month")
-                val hasMonthly = list.any { it.monthly && it.status == Bill.Status.Active }
-                if (hasMonthly) {
-                    Remote(client, model.refreshId, today, fetch = {
-                        val start = today.withDayOfMonth(1).minusDays(7)
-                        val read = client.transactions.history(History(start, today))
-                        read.fallback?.let { throw Failure(it) }
-                        read.value
-                    }) { transactions ->
-                        val schedule = remember(list, transactions, today) { BillSchedule.statuses(list, transactions, today) }
-                        for (group in schedule.groupBy { it.paidBy != null }.toSortedMap()) {
-                            if (group.key) Heading("Paid")
-                            Records(group.value, "") { entry ->
-                                val item = entry.bill
-                                val paid = entry.paidBy
-                                val caption = when {
-                                    paid != null -> "Paid ${paid.date.shortDate()}"
-                                    entry.due.isBefore(today) -> "Overdue · ${entry.due.shortDate()}"
-                                    entry.due == today -> "Due today"
-                                    else -> "Due ${entry.due.shortDate()}"
-                                }
-                                PriceRow(item.title(), caption, item.amount.show(item.income),
-                                    tint = if (paid == null && entry.due < today) Ink.negative else Ink.text) {
-                                    picked = item
-                                }
-                            }
-                        }
+                val month = remember(list, payments, today) {
+                    payments?.let { MonthlyBills(BillSchedule.statuses(list, it, today)) }
+                }
+                when {
+                    monthly.isEmpty() -> Caption("No monthly bills tracked yet.")
+                    month != null -> MonthlySummary(month, today) { picked = it }
+                    check.problem != null -> {
+                        Heading("Payment status unavailable")
+                        Notice(requireNotNull(check.problem), ::checkPayments)
+                        Records(monthly, "") { item -> BillRow(item) { picked = item } }
                     }
-                } else Caption("No monthly bills tracked yet.")
+                    else -> Loading()
+                }
                 if (other.isNotEmpty()) {
                     Heading("Other schedules")
                     Records(other, "") { bill -> BillRow(bill) { picked = bill } }
+                }
+                if (suggested.isNotEmpty()) {
+                    Group {
+                        MenuRow("Suggested", if (suggested.size == 1) "1 recurring payment"
+                            else "${suggested.size} recurring payments") { suggestions = true }
+                    }
                 }
                 if (suggestions) Sheet("Suggested", { suggestions = false }) {
                     Records(suggested, "No more suggestions.") { bill ->
@@ -80,7 +82,8 @@ fun BillsPage(model: SureModel, client: SureClient) {
                     creating = false
                 }
                 picked?.let { item ->
-                    BillDetails(model, client, item, { picked = null }) { update ->
+                    val status = month?.entries?.singleOrNull { it.bill.id == item.id }
+                    BillDetails(model, client, item, status, { picked = null }) { update ->
                         list = if (update == null) list.filterNot { it.id == item.id }
                             else list.map { if (it.id == item.id) update else it }
                         picked = update?.takeIf { it.status == Bill.Status.Active }
@@ -88,6 +91,52 @@ fun BillsPage(model: SureModel, client: SureClient) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MonthlySummary(month: MonthlyBills, today: LocalDate, select: (Bill) -> Unit) {
+    if (month.toPay.isNotEmpty() || month.paidSoFar.isNotEmpty()) {
+        Panel {
+            val name = today.month.getDisplayName(java.time.format.TextStyle.FULL, locale())
+            Caption("Still to pay in $name")
+            if (month.toPay.isEmpty()) Text("Every bill is paid", style = MaterialTheme.typography.titleLarge)
+            month.toPay.forEach { Figure(it) }
+            if (month.paidSoFar.isNotEmpty()) {
+                RuleLine(0)
+                val region = locale()
+                Fact("Paid so far", month.paidSoFar.joinToString(" + ") { it.formatted(region) }, amount = true)
+            }
+        }
+    }
+    fun BillStatus.late() = paidBy == null && due < today
+    for ((title, rows) in listOf("Coming up" to month.upcoming, "Paid" to month.paid, "Money coming in" to month.incoming)) {
+        if (rows.isEmpty()) continue
+        Heading(title)
+        Records(rows, "") { entry ->
+            val bill = entry.bill
+            val tint = when {
+                entry.late() && !bill.income -> Ink.negative
+                bill.income -> Ink.positive
+                else -> Ink.text
+            }
+            PriceRow(bill.title(), entry.description(today), entry.amount.show(bill.income), tint = tint) {
+                select(bill)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BillStatus.description(today: LocalDate): String {
+    val verb = if (bill.income) "Expected" else "Due"
+    val paid = paidBy
+    return when {
+        paid != null -> (if (bill.income) "Arrived " else "Paid ") + paid.date.shortDate()
+        due < today -> if (bill.income) "Not seen yet · ${due.shortDate()}" else "Overdue · ${due.shortDate()}"
+        due == today -> "$verb today"
+        due == today.plusDays(1) -> "$verb tomorrow"
+        else -> "$verb ${due.shortDate()}"
     }
 }
 
@@ -102,7 +151,7 @@ private fun BillRow(bill: Bill, select: () -> Unit) {
 private enum class BillIntent { Stop, Delete }
 
 @Composable
-private fun BillDetails(model: SureModel, client: SureClient, bill: Bill, close: () -> Unit, update: (Bill?) -> Unit) {
+private fun BillDetails(model: SureModel, client: SureClient, bill: Bill, status: BillStatus?, close: () -> Unit, update: (Bill?) -> Unit) {
     var edit by remember { mutableStateOf(false) }
     var intent by remember { mutableStateOf<BillIntent?>(null) }
     val action = rememberAction()
@@ -126,13 +175,27 @@ private fun BillDetails(model: SureModel, client: SureClient, bill: Bill, close:
         return
     }
     Sheet(bill.title(), { if (!action.busy) close() }) {
-        Figure(bill.amount)
-        bill.account?.let { Fact("Account", it.name) }
+        Figure(status?.amount ?: bill.amount)
+        status?.let { Caption(it.description(model.today)) }
+        bill.account?.let { Fact(if (bill.income) "Arrives in" else "Paid from", it.name) }
+        if (bill.monthly) Fact("Repeats", "Every month on day ${bill.day}")
         Fact("Next expected", bill.next.shortDate())
-        Fact("Autopay", if (bill.autopay) "On" else "Off")
+        if (!bill.income) Fact("Autopay", if (bill.autopay) "On" else "Off")
+        if (bill.low != bill.high) {
+            val lower = Money(bill.low, bill.amount.currency).show()
+            val upper = Money(bill.high, bill.amount.currency).show()
+            Fact("Usually", "$lower to $upper", amount = true)
+        }
         Fact("Occurrences", bill.count.toString())
         bill.notes?.let { PrivateText(it) }
-        bill.link?.let { url ->
+        status?.paidBy?.let { payment ->
+            Heading(if (bill.income) "This month’s deposit" else "This month’s payment")
+            Group { EntryRow(model, client, payment, showDate = true) {
+                close()
+                model.push(Screen.Detail(payment))
+            } }
+        }
+        bill.link?.takeIf { status?.paidBy == null && (!bill.monthly || status != null) }?.let { url ->
             TextButton({ try { uri.openUri(url) } catch (_: IllegalArgumentException) { linkFailure = true } }) {
                 Text("Open payment link · $url")
             }
@@ -170,8 +233,14 @@ private fun BillEditor(model: SureModel, client: SureClient, bill: Bill?, close:
             Fact(bill.title(), bill.amount.show(), amount = true)
             bill.account?.let { Fact("Account", it.name) }
         }
-        Field("Day of month", day, !action.busy, KeyboardType.Number) { day = it }
-        SwitchLine("Autopay", autopay) { autopay = it }
+        if (bill?.monthly != false) Field("Day of month", day, !action.busy, KeyboardType.Number) {
+            day = it
+            val number = it.toIntOrNull()
+            if (bill != null && number != null && number in 1..31) {
+                next = if (number == bill.day) bill.next else BillSchedule.cycle(number, model.today).second
+            }
+        }
+        if (bill?.income != true) SwitchLine("Autopay", autopay) { if (!action.busy) autopay = it }
         if (bill != null) {
             DateField("Next expected", next, !action.busy) { next = it }
             Field("Payment link", url, !action.busy, KeyboardType.Uri) { url = it }

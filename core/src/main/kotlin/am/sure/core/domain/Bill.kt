@@ -14,7 +14,23 @@ data class Bill(
     enum class Status { Active, Suggested, Paused, Inactive, Ended }
 }
 
-data class BillStatus(val bill: Bill, val due: LocalDate, val paidBy: Transaction?)
+data class BillStatus(val bill: Bill, val due: LocalDate, val paidBy: Transaction?) {
+    // Bill displays use magnitudes. The transaction keeps its original sign and classification.
+    val amount get() = paidBy?.money?.let { it.copy(amount = it.amount.abs()) } ?: bill.amount
+}
+
+class MonthlyBills(val entries: List<BillStatus>) {
+    val upcoming = entries.filter { !it.bill.income && it.paidBy == null }
+    val paid = entries.filter { !it.bill.income && it.paidBy != null }
+    val incoming = entries.filter { it.bill.income }
+    val toPay = totals(upcoming)
+    val paidSoFar = totals(paid)
+
+    /** Keep currencies separate. Most frequent currency comes first, ties use the currency code. */
+    private fun totals(rows: List<BillStatus>) = rows.groupBy { it.amount.currency }
+        .entries.sortedWith(compareByDescending<Map.Entry<String, List<BillStatus>>> { it.value.size }.thenBy { it.key })
+        .map { (currency, items) -> Money(items.sumOf { it.amount.amount }, currency) }
+}
 
 object BillSchedule {
     private fun YearMonth.due(day: Int): LocalDate = atDay(day.coerceIn(1, lengthOfMonth()))
