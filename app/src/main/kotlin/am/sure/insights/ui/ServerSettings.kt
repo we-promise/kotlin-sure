@@ -4,6 +4,7 @@ import am.sure.core.api.SureClient
 import am.sure.insights.design.*
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalFocusManager
 
 @Composable
 internal fun ColumnScope.ServerSettings(model: SureModel, client: SureClient) {
@@ -30,8 +31,10 @@ internal fun ColumnScope.ServerSettings(model: SureModel, client: SureClient) {
     if (open) {
         // Closing the section discards the draft. Existing key material never enters Compose state.
         var draft by remember { mutableStateOf("") }
+        val focus = LocalFocusManager.current
         fun submit() {
             if (!model.busy && draft.isNotBlank()) {
+                focus.clearFocus(force = true)
                 model.replaceWithKey(client, draft)
                 draft = ""
             }

@@ -504,7 +504,7 @@ class SureUiTest {
         await("Verify and connect").assertIsNotEnabled()
         server.rejectKey = true
         field("New API key", "sample-invalid")
-        tap("Verify and connect")
+        ui.onNode(hasText("New API key") and hasSetTextAction()).performImeAction()
         await("Sure didn’t accept these credentials. Sign in again.")
         assertSame(owner, model.client)
         assertTrue(storage.map.keys.containsAll(oldDownloads))
@@ -512,7 +512,11 @@ class SureUiTest {
         await("Verify and connect").assertIsNotEnabled()
         server.rejectKey = false
         field("New API key", "sample-new")
-        tap("Verify and connect")
+        // The button moves while the software keyboard opens. Exercise its
+        // accessibility action independently of the keyboard's animation speed.
+        val verify = hasText("Verify and connect") and hasClickAction() and isEnabled()
+        ui.waitUntil(8_000) { ui.onAllNodes(verify).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(verify).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         tap("Open Sure")
         await("Net worth")
         val replacement = model.client!!
