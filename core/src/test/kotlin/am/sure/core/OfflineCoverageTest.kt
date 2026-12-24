@@ -71,6 +71,56 @@ class OfflineCoverageTest {
         assertEquals(todayWindow, client.transactions.window(shifted).coverage)
     }
 
+    @Test fun twoOverlappingSuccessfulReadsKeepTheLaterRequest() = runTest {
+        val fake = Fake()
+        val api = fake.signedIn()
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        fake.queue.add { started.complete(Unit); finish.await(); sample("balance-sheet-success") }
+        val first = async { api.balanceSheet() }
+        started.await()
+        fake.give("balance-sheet-fx-precision")
+        val latest = api.balanceSheet()
+        finish.complete(Unit)
+        assertNotEquals(first.await().value.netWorth, latest.value.netWorth)
+        assertEquals(latest, api.downloadedBalance())
+    }
+
+    @Test fun laterFailureDoesNotBlockTheEarlierCompleteAnswer() = runTest {
+        val fake = Fake()
+        val api = fake.signedIn()
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        fake.queue.add { started.complete(Unit); finish.await(); sample("balance-sheet-success") }
+        val first = async { api.balanceSheet() }
+        started.await()
+        fake.offline()
+        fails(Problem.Offline) { api.balanceSheet() }
+        finish.complete(Unit)
+        assertEquals(first.await(), api.downloadedBalance())
+    }
+
+    @Test fun lateHistoryCannotMoveTheMarkerOrEditRegistrationBackwards() = runTest {
+        val fake = Fake()
+        val service = fake.signedIn().transactions
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        fake.queue.add { started.complete(Unit); finish.await(); sample("transactions-empty") }
+        val first = async { service.window(todayWindow) }
+        started.await()
+        fake.give("transactions-page-1", "transactions-page-2")
+        assertEquals(3, service.window(shifted).value.size)
+        finish.complete(Unit)
+        first.await()
+        fake.reply(response(status = 204))
+        service.delete(id(201))
+        fake.offline()
+        val next = History(tomorrow.minusDays(5), tomorrow.plusDays(1))
+        val preview = service.window(next)
+        assertEquals(shifted, preview.coverage)
+        assertEquals(listOf(id(202), id(203)), preview.value.map { it.id })
+    }
+
     @Test fun previewNeedsNoNetworkAndIsScopedToCommittedIdentity() = runTest {
         val fake = Fake()
         val api = fake.signedIn()
