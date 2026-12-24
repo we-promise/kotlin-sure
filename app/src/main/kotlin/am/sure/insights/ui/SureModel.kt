@@ -27,6 +27,7 @@ sealed interface Screen {
     data class Flow(val month: YearMonth) : Screen
     data class ImportInfo(val job: ImportJob) : Screen
     data class RuleInfo(val rule: Rule) : Screen
+    data object RunHistory : Screen
 }
 enum class SettingsPage { Server, Account, Appearance, Privacy, Developer }
 

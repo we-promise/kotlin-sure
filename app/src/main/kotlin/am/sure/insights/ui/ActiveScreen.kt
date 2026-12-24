@@ -75,6 +75,7 @@ private fun PushedScreen(model: SureModel, client: SureClient, screen: Screen) {
             is Screen.InvestmentAccount -> InvestmentsPage(model, client, screen.account)
             is Screen.ImportInfo -> ImportInfo(model, client, screen.job)
             is Screen.RuleInfo -> RuleInfo(model, client, screen.rule)
+            Screen.RunHistory -> RunHistory(model, client)
             is Screen.More -> SectionScreen(model, client, screen.section)
         }
     }

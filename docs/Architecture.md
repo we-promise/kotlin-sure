@@ -59,7 +59,7 @@ The app validates complete pages and required IDs. The optional net-by-category 
 
 Transfers group pending reviews, confirmed matches and rejected pairs. A matched row shows the server’s amount. A rejected pair has no joint amount, so its row shows the magnitude of the outflow. Its detail keeps each side’s original currency, date and sign. The app never confirms or rejects a pair.
 
-Rule descriptions resolve accounts, categories, merchants and tags from the connected server. An unresolved ID gets a description. Parentheses distinguish nested tests. Run summaries report the actual checked and changed counts, how the rule ran and any failure explanation returned in the documented field. These messages stay in the view and out of diagnostics.
+Rule descriptions resolve accounts, categories, merchants and tags from the connected server. An unresolved ID gets a description. Parentheses distinguish nested tests. Opening a rule reads only its runs. The separate Run history screen requests all rules’ runs on demand. Run summaries report the actual checked and changed counts, how the rule ran and any failure explanation returned in the documented field. These messages stay in the view and out of diagnostics.
 
 The connected view model owns each open transaction draft and its save or delete request. Recreating a screen restores the in-memory editor, including a pending answer. A confirmed edit dismisses only its own editor even after a tab change. Switching identity or logging out cancels the old work. Draft fields never enter saved instance state or a disk queue.
 

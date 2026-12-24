@@ -2,6 +2,7 @@ package am.sure.insights.ui
 
 import am.sure.core.api.*
 import am.sure.core.domain.Label
+import am.sure.insights.R
 import am.sure.insights.design.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,10 +42,21 @@ fun RulesPage(model: SureModel, api: SureClient) {
                         PrivateText(wording.describe(rule))
                     }
                 }
+                if (rules.isNotEmpty()) Caption("Create or change these rules in Sure on the web.")
             }
-            Heading("Recent runs")
-            RuleRuns(api, model.refreshId, null)
+            Group { MenuRow("Run history") { model.push(Screen.RunHistory) } }
         }
+    }
+}
+
+@Composable
+fun RunHistory(model: SureModel, client: SureClient) {
+    var revision by remember { mutableIntStateOf(0) }
+    Column {
+        Header("Run history", model::pop) {
+            Symbol("Refresh", R.drawable.icon_sync) { revision++ }
+        }
+        Page { RuleRuns(client, revision, null) }
     }
 }
 
