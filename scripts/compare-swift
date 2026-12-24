@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Report changes on Swift's mainline since the last reviewed Android baseline."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UPSTREAM = "https://github.com/we-promise/swift-sure"
+
+
+def git(repo, *args):
+    command = ["git", "-C", str(repo), *args]
+    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    if result.returncode:
+        raise ValueError(result.stderr.decode(errors="replace").strip() or "Git operation failed")
+    return result.stdout.decode(errors="replace")
+
+
+def resolve(repo, ref):
+    return git(repo, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
+
+
+def area(path):
+    section = re.search(r"(?:App/|Tests/SureTests/)Features/([^/]+)", path)
+    if section:
+        feature = section.group(1)
+        return {
+            "Connection": "Setup, Connection and browser auth",
+            "FirstRun": "Welcome and Setup",
+            "Setup": "Setup and session lifecycle",
+            "Subscriptions": "Product decision on billing",
+            "Finance": "Core domain and SureModel",
+            "Analytics": "Opt-out and data collection review",
+            "Diagnostics": "Diagnostics and privacy review",
+            "AppIcon": "Android launcher and appearance",
+            "Settings": "More and Settings",
+        }.get(feature, feature + " UI and API contracts")
+    if path.startswith(("Watch/", "Tests/SureWatchTests/", "Shared/")):
+        return "Companion device review"
+    if "FinanceKit" in path or "Wallet" in path or "SureKit/Sources/SureKit/Sync" in path:
+        return "Wallet availability and server support"
+    if path.startswith(("Docs/SureContractBaseline", "App/Infrastructure/API/", "Tests/SureTests/Infrastructure/API/")):
+        return "Pinned Sure API, DTOs and offline fixtures"
+    if path.startswith(("App/DesignSystem/", "App/Assets.", "App/Resources/")):
+        return "Compose design system, assets and translations"
+    if path.startswith(("App/Infrastructure/", "App/Application/", "Packages/SureKit/")):
+        return "Platform adapters, transport and session"
+    if path.startswith(("Tests/", "UITests/")):
+        return "Core or instrumented tests"
+    if path.startswith(("Docs/", "README", "AGENTS", "LICENSE", "CONTRIBUTING")):
+        return "Documentation, governance and licensing"
+    if path.startswith(("appStoreConnect/", "Config/", "Scripts/", ".github/", "Project.json")):
+        return "Android build and distribution review"
+    return "Manual Android review"
+
+
+def describe(repo, parent, sha):
+    message = git(repo, "log", "-1", "--format=%B", "--no-show-signature", sha)
+    lines = [line.strip() for line in message.splitlines() if line.strip()]
+    subject = lines[0] if lines else "(no subject)"
+    merge = re.match(r"Merge pull request #(\d+)\b", subject)
+    pr = merge or re.search(r"\(#(\d+)\)$", subject)
+    title = lines[1] if merge and len(lines) > 1 else subject
+    changed = git(repo, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", parent, sha)
+    paths = [name for name in changed.split("\0") if name]
+    return {
+        "sha": sha,
+        "pull_request": int(pr.group(1)) if pr else None,
+        "title": title,
+        "url": UPSTREAM + "/commit/" + sha,
+        "review": sorted({area(path) for path in paths}) or ["Review empty commit"],
+        "files": paths,
+    }
+
+
+def comparison(repo, baseline, revision):
+    base, head = resolve(repo, baseline), resolve(repo, revision)
+    mainline = git(repo, "rev-list", "--first-parent", head).splitlines()
+    if base not in mainline:
+        raise ValueError("Baseline is missing from the selected first-parent history. Check the branch and fetch full history.")
+    history = list(reversed(mainline[:mainline.index(base)]))
+    changes = [describe(repo, parent, commit) for parent, commit in zip([base] + history, history)]
+    return {"baseline": base, "head": head, "changes": changes}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", type=Path, help="use an existing Swift checkout without fetching or changing it")
+    parser.add_argument("--head", help="local revision (default HEAD with --repo)")
+    parser.add_argument("--base", help="override the reviewed baseline for a historical comparison")
+    parser.add_argument("--json", action="store_true", help="include changed paths in machine-readable output")
+    parser.add_argument("--check", action="store_true", help="exit 1 if there are changes to review")
+    args = parser.parse_args()
+    if args.head and not args.repo:
+        parser.error("--head requires --repo")
+    try:
+        baseline = args.base or json.loads((ROOT / "docs/upstream.json").read_text())["swift_sure"]
+        with tempfile.TemporaryDirectory(prefix="sure-comparison-") as temp:
+            if args.repo:
+                report = comparison(args.repo, baseline, args.head or "HEAD")
+            else:
+                git(temp, "clone", "--bare", "--single-branch", "--branch", "main", "--filter=blob:none",
+                    UPSTREAM + ".git", "source")
+                report = comparison(Path(temp) / "source", baseline, "main")
+    except (OSError, ValueError, KeyError) as error:
+        print("Comparison failed.", error, file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    else:
+        print(f"Swift {report['baseline'][:12]} → {report['head'][:12]}")
+        print(f"{len(report['changes'])} mainline changes to review.")
+        for change in report["changes"]:
+            reference = f"PR #{change['pull_request']}" if change["pull_request"] else "Direct commit"
+            print(f"\n{reference}  {change['title']}")
+            print(" ", change["url"])
+            for item in change["review"]:
+                print("  -", item)
+    return 1 if args.check and report["changes"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

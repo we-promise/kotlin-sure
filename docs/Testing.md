@@ -1,0 +1,55 @@
+# Build and test
+
+Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the Gradle wrapper. Set `ANDROID_HOME` or use an ignored `local.properties` containing `sdk.dir`. The wrapper verifies its Gradle 9.3.1 distribution against the pinned SHA-256. A first build needs network access to download public dependencies.
+
+## Local checks
+
+```sh
+./gradlew :core:test :wearlink:test :app:testDebugUnitTest
+./gradlew :app:lintDebug :app:lintRelease :wear:lintDebug :wear:lintRelease
+./gradlew :app:assembleDebug :app:assembleRelease :wear:assembleDebug :wear:assembleRelease
+python3 scripts/test_compare_swift.py
+```
+
+Core tests run without Android. They cover typed contract decoding, complete page validation, redirects, credentials, token rotation, server changes, private downloads, date windows, classification and minor units, budgets, cash flow, bills, investments, chats, imports, exports and watch consent. The app unit tests check UI state independent of device rendering. The shared Wear tests check packet ordering, limits and logout. The comparison tests build temporary Git histories locally.
+
+## Instrumented checks
+
+Start a disposable phone or tablet emulator and a separate Wear OS emulator. Use English (United States) for the text assertions. Run `adb devices` to get their serial numbers. In these examples replace the values of `PHONE` and `WATCH` with the corresponding serials.
+
+```sh
+PHONE=emulator-5554
+WATCH=emulator-5556
+ANDROID_SERIAL="$PHONE" ./gradlew :app:connectedDebugAndroidTest
+ANDROID_SERIAL="$WATCH" ./gradlew :wear:connectedDebugAndroidTest
+```
+
+These suites install and remove debug apps. Both debug targets have the package name `am.sure.insights.debug`. Keep them on different devices. The release package is `am.sure.insights`. Never give instrumented tests real financial data. The phone suite uses the production Compose views with a controlled exchange, a fixed clock, fictional records and injected device services. Separate tests exercise the real Android Keystore and launcher aliases within the debug package. Wear UI tests inject synthetic snapshots. Neither suite signs into a live server.
+
+To check a second layout without another emulator, use a disposable AVD, then restore its defaults.
+
+```sh
+adb -s "$PHONE" shell wm size 2240x1900
+adb -s "$PHONE" shell cmd uimode night yes
+ANDROID_SERIAL="$PHONE" ./gradlew :app:connectedDebugAndroidTest
+adb -s "$PHONE" shell wm size reset
+adb -s "$PHONE" shell cmd uimode night no
+```
+
+For large text or a short display, inspect the form above the software keyboard, the tab actions, the focused field, monetary rows, graph controls and scrollable confirmation sheets. Confirm the privacy control affects drawing while accessibility services can still read the values.
+
+## Install local builds
+
+```sh
+adb -s "$PHONE" install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s "$WATCH" install -r wear/build/outputs/apk/debug/wear-debug.apk
+```
+
+The watch is optional. With a paired phone and watch using the same signing identity, check that sharing starts off. Enable it from Privacy on the phone, refresh Home, hide amounts, dismiss an insight and confirm the corresponding watch updates. Disable sharing or log out with the watch offline. After reconnecting, verify that the previous insights disappear. A Data Layer submission alone cannot prove delivery to a particular watch.
+
+## Before distribution
+
+- Use a test household on a supported HTTPS instance for end-to-end account creation, MFA, SSO, linking, browser passkeys, refresh and logout. Use fictional records to check writes and document-provider imports and exports. Keep production credentials out of tests.
+- Try device chat on supported hardware with the model available, unavailable and offline. Verify there is no switch to server chat. Check physical paired watches, TalkBack, keyboard navigation, device rotation, split-screen and foldables.
+- Verify release keeps the public demo enabled and prevents private credential entry unless a new billing decision has been implemented. Verify the development settings and custom SSO callback are absent from the release manifest.
+- Confirm the chosen application ID, version codes, signing setup, data disclosures and distribution policy. Release builds here are unsigned. No signing keys, store configurations, backend changes or Play releases are included.

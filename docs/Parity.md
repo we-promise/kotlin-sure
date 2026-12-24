@@ -1,0 +1,74 @@
+# Swift to Android comparison
+
+Initial review on 24 December 2026 against [swift-sure e4220205a29a](https://github.com/we-promise/swift-sure/commit/e4220205a29a83a8bd654c6b9fa85a14efd7219d), the merge of [#129](https://github.com/we-promise/swift-sure/pull/129). Android targets the same [Sure server revision](https://github.com/we-promise/sure/commit/aef866856b85be1e7047756d18484c5f57b9edbd). These are independently recorded in [upstream.json](upstream.json). This review is a snapshot. No background watcher or scheduled job is installed.
+
+Screens below are from Android emulators using fictional records.
+
+<p>
+  <img alt="In dark mode on a wide Android display, the selected transaction stays beside its activity list" src="images/activity-tablet.png" width="66%">
+  <img alt="A single budget insight from the test feed on a round Wear OS display" src="images/insights-watch.png" width="28%">
+</p>
+
+## Product coverage
+
+| Surface | Android behavior | Remaining difference or verification |
+| --- | --- | --- |
+| Setup | Lake artwork, demo, server check, login, MFA, API keys, sign-up, browser passkey and SSO, linking, import totals and resume | Confirm real providers and loopback callbacks on devices. Android has no Apple permission or sales steps. |
+| Home | Server net worth, assets and debts, independent spending and summary months, chart exploration, recent activity and insight acknowledgment | Gesture and rendering details follow Compose. |
+| Activity | 31-day search and filters, account and recent scopes, detail, create, edit, delete, long-press category changes, new categories, tag and merchant selection | Older downloads carry their actual date coverage. |
+| Plan | Current budget, amounts left, category details and progress | Read-only as required by the pinned contract. |
+| Chat | Server conversations and separate on-device history, grouped list, rename, delete, ten-minute resume, bounded reply polling | Local generation requires a supported device with the model available. Emulator tests inject an assistant. |
+| Accounts | Grouped balances, bank status by linked IDs, 31-day account activity, balance history and recorded values | No account creation or editing outside the recorded values API. |
+| Bills | Payment matching, manual creation, suggestions, tracking, edits, stop and delete | Monthly payment matching uses Sure transactions. |
+| Investments | Holdings by account, trades over the last year, security facts, 90-day prices, buy and sell entry and changes | Server price and value strings stay opaque. |
+| Other data | Rules and runs, sync status, tags, transfers and rejected transfers, CSV imports, archive restore, export request and download | File and sync-history bounds are described in [Architecture](Architecture.md). |
+| Settings | Server and sign-in replacement, account actions, turn on AI, delete account, amount privacy, eight launcher icons, development information, version and logout | No production subscription or diagnostics SDK configuration. |
+| Screen sizes | Five-tab navigation, wide list/detail screens, larger text, light and dark appearance, TalkBack labels | Verify on physical foldables and with accessibility services before release. |
+| Offline | Keystore-protected session and complete server reads, actual download age, private chat history, retry and cleanup | No offline financial write queue. |
+| Watch | Opt-in Wear OS insight display, sequence ordering, clear on disconnect and mirrored amount privacy | The grant is specific to the active connection. A real paired-device transfer still needs verification. |
+
+## Explicit gaps
+
+- **Billing** stays undecided. Self-hosted access is development-only. Release builds retain the free demo. There are no Play products, release signing credentials or store listing.
+- **Wallet and local-only mode** remain unavailable. Swift’s standalone Wallet entry is held back too. Android has no FinanceKit account reader or publisher. A separate data source, consent and backend contract would need a product decision. There is no manually entered local ledger.
+- **Push** remains off. The [pinned push subscription contract](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml#L598) accepts iOS. The app does not fabricate a platform value or register an Android token.
+- **Telemetry** stays off in these builds. No PostHog or Sentry keys, automatic capture, usage events or crash uploads are configured.
+- **Localization and release readiness** are partial. The introduction and Wear OS prompts include Spanish. The connected UI is primarily English. The test plan covers emulators and offline fixtures. Live SSO, hardware-backed passkeys, on-device generation, cross-device delivery and a production release remain separate checks.
+
+## Changes after the Swift rebuild
+
+The [rebuild in #83](https://github.com/we-promise/swift-sure/pull/83) established the five tabs, visual language, setup and supported server writes. A first-parent comparison from `2c075a5` to the baseline contains 26 additional changes. The table groups related changes. A Swift tooling change can legitimately have no Android runtime change.
+
+| Swift changes | Android treatment |
+| --- | --- |
+| [#85](https://github.com/we-promise/swift-sure/pull/85), [#94](https://github.com/we-promise/swift-sure/pull/94) | Retain the license and local contribution guidance. GitHub issue templates, repository ownership and merge policy are separate project settings. |
+| [#87](https://github.com/we-promise/swift-sure/pull/87), [#120](https://github.com/we-promise/swift-sure/pull/120) | Separate code entry, keyboard actions, focus and synthetic MFA tests. |
+| [Version change](https://github.com/we-promise/swift-sure/commit/85f94d7), [#129](https://github.com/we-promise/swift-sure/pull/129) | Version 2026.12 and the installed version and build code at the bottom of Settings. |
+| [#99](https://github.com/we-promise/swift-sure/pull/99), [#106](https://github.com/we-promise/swift-sure/pull/106), [#107](https://github.com/we-promise/swift-sure/pull/107), [#119](https://github.com/we-promise/swift-sure/pull/119) | Mac removal, Xcode, Apple distribution and runner selection do not change the Android runtime. Gradle builds both Android targets. |
+| [#89](https://github.com/we-promise/swift-sure/pull/89), [#103](https://github.com/we-promise/swift-sure/pull/103) | Same-origin authenticated merchant images, category fallback and bank times matched only by account IDs. |
+| [#92](https://github.com/we-promise/swift-sure/pull/92), [#100](https://github.com/we-promise/swift-sure/pull/100) | Grouped settings, distinct connection errors, cancellation and the same-origin probe with home-page fallback. |
+| [#102](https://github.com/we-promise/swift-sure/pull/102), [#105](https://github.com/we-promise/swift-sure/pull/105) | Validated cash flow graph with zoom and pan, downloaded net worth and a shared sync indicator with age. |
+| [#108](https://github.com/we-promise/swift-sure/pull/108), [#122](https://github.com/we-promise/swift-sure/pull/122), [#128](https://github.com/we-promise/swift-sure/pull/128) | Adaptive first run, field resets across addresses and preserved encoded paths and ports. Wallet retry requires a supported source. |
+| [#115](https://github.com/we-promise/swift-sure/pull/115), [#114](https://github.com/we-promise/swift-sure/pull/114), [#118](https://github.com/we-promise/swift-sure/pull/118) | Stable date and ID order, native time decoding, bounded atomic cache. Wallet batching and Foundation-specific performance changes have no direct Android implementation. |
+| [#121](https://github.com/we-promise/swift-sure/pull/121) | Authenticated calls use the [contract’s](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml#L9083) `other` value pending a native Kotlin category. |
+| [#116](https://github.com/we-promise/swift-sure/pull/116), [#117](https://github.com/we-promise/swift-sure/pull/117) | Shared category reads and bill matching constrained to eligible amounts. |
+| [#126](https://github.com/we-promise/swift-sure/pull/126) | Adaptive layouts for all five tabs, navigation rail and single-column fallback for large fonts. |
+
+## Review a new merge
+
+Run this manually when another comparison is wanted. The tool is read-only. It does not change a pin, create issues, translate code or publish changes.
+
+```sh
+./scripts/compare-swift
+./scripts/compare-swift --repo ../swift-sure --head origin/main --json
+./scripts/compare-swift --repo ../swift-sure --head origin/main --check
+```
+
+Without a checkout the tool creates a temporary bare clone of Swift’s main branch. With `--repo` it never fetches, so the comparison is only as current as the named local ref. A complete first-parent history is required. Default output includes merge and squash PR numbers when present in commit subjects, direct commits and likely Android review areas. JSON also includes all changed paths. With `--check`, status 0 means no commits since the baseline, 1 means there is work to review, and 2 means the comparison could not be made.
+
+1. Review the change against its first parent, including its tests, product decisions and any OpenAPI pin update. For a stacked merge, examine the complete diff.
+2. Describe the Android behavior or record a specific platform gap here. Update Kotlin and fixtures for changes that apply. Keep server-owned workflows on Sure.
+3. Run [the relevant checks](Testing.md). Record Android-only decisions and unverified hardware or provider paths.
+4. Move `swift_sure` in [upstream.json](upstream.json) to the last reviewed first-parent commit. Move the server pin only when its contract, fixtures and tests have been reviewed too.
+
+An empty comparison confirms the history boundary. It cannot establish feature parity on its own.
