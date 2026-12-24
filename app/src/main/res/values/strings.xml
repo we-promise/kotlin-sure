@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">Sure</string>
+    <string name="welcome_title">See where your money went this month.</string>
+    <string name="get_started">Get started</string>
+    <string name="illustration">An illustration of monthly spending and three categories</string>
+    <string name="food">Food</string>
+    <string name="shopping">Shopping</string>
+    <string name="transport">Transport</string>
+    <string name="spending">Spending</string>
+    <string name="sample_less">$212.20 less than last month</string>
+    <string name="own_server">My Sure server</string>
+    <string name="try_demo">Try the demo</string>
+    <string name="demo_detail">Explore Sure with sample data</string>
+    <string name="own_detail">Connect to your self-hosted instance</string>
+    <string name="dev_only">Available in development builds</string>
+    <string name="wallet_unavailable">Wallet account sharing isn’t available on Android.</string>
+    <string name="device">On this device</string>
 </resources>

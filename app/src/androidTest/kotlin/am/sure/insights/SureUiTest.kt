@@ -1,0 +1,237 @@
+package am.sure.insights
+
+import am.sure.core.api.*
+import am.sure.core.domain.*
+import am.sure.core.session.*
+import am.sure.insights.design.SureTheme
+import am.sure.insights.platform.AndroidDocuments
+import am.sure.insights.ui.*
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.*
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class SureUiTest {
+    @get:org.junit.Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val storage = TestStorage()
+    private val server = TestServer(instrumentation.context.assets)
+    private val clock = Clock.fixed(Instant.parse("2024-02-15T15:00:00Z"), ZoneOffset.UTC)
+    private lateinit var model: SureModel
+    @Volatile private var entitled = true
+
+    private fun launch() {
+        val connection = Connection(storage, BackendAccess { entitled }, "test", "test", clock, { UUID.randomUUID().toString() }, server)
+        val assistant = DeviceAssistant { _, _, facts ->
+            if ("Net worth" !in facts) throw Failure(Problem.Unavailable)
+            "A reply on this device"
+        }
+        val local = LocalChats(storage, assistant, clock)
+        val browser = BrowserAuth { _, _ -> throw Failure(Problem.Browser) }
+        ui.runOnUiThread {
+            val host = ui.activity
+            host.enableEdgeToEdge()
+            host.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            model = ViewModelProvider(host, viewModelFactory {
+                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver)) }
+            })[SureModel::class.java]
+        }
+        ui.setContent { SureTheme { SureApp(model) } }
+        await("Get started")
+    }
+
+    private fun await(label: String): SemanticsNodeInteraction {
+        val match = hasText(label)
+        ui.waitUntil(8_000) { ui.onAllNodes(match).fetchSemanticsNodes().isNotEmpty() }
+        return ui.onAllNodes(match).onFirst()
+    }
+
+    private fun tap(label: String) {
+        val target = (hasText(label) or hasContentDescription(label)) and hasClickAction()
+        ui.waitUntil(8_000) { ui.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+        val node = ui.onAllNodes(target).onFirst()
+        if (!node.isDisplayed()) node.performScrollTo()
+        node.performClick()
+    }
+    private fun icon(name: String) { ui.onNodeWithContentDescription(name).performClick() }
+    private fun field(name: String, value: String) {
+        await(name)
+        ui.onNode(hasText(name) and hasSetTextAction()).performTextReplacement(value)
+    }
+
+    private fun capture(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("screens") != "true") return
+        ui.waitForIdle()
+        instrumentation.waitForIdleSync()
+        val screenshot = instrumentation.uiAutomation.takeScreenshot()
+        File(instrumentation.targetContext.cacheDir, "screen-$name.png").outputStream().use {
+            screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        screenshot.recycle()
+    }
+
+    private fun demo() {
+        launch()
+        tap("Get started")
+        tap("Try the demo")
+        ui.waitUntil(10_000) { model.step == Step.Connected }
+        ui.runOnIdle {
+            assertEquals("All initial resources must load", emptyList<Problem>(), model.resources.mapNotNull { it.failure })
+        }
+        await("Net worth")
+    }
+
+    @After fun noUnexpectedRoutes() { assertTrue(server.unmapped.toString(), server.unmapped.isEmpty()) }
+
+    @Test fun navigation() {
+        demo()
+        capture("home")
+        icon("Hide amounts")
+        ui.runOnIdle { assertTrue(model.privacy) }
+        capture("hidden")
+        icon("Show amounts")
+        tap("Activity")
+        await("Monthly Pay")
+        capture("activity")
+        icon("Search transactions")
+        field("Search by name, merchant or category", "groc")
+        ui.onNodeWithText("Monthly Pay").assertDoesNotExist()
+        icon("Search transactions")
+        tap("Neighborhood Market")
+        ui.onNodeWithContentDescription("Weekly groceries").assertExists()
+        capture("detail")
+        tap("Plan")
+        await("By category")
+        capture("plan")
+        tap("Chat")
+        await("Ask Sure")
+        capture("chat")
+        tap("More")
+        await("Accounts")
+        capture("more")
+        tap("Accounts")
+        tap("Everyday Checking")
+        await("Balance history")
+        ui.waitUntil(5_000) { model.history(model.accounts.value!!.first()).value != null }
+        ui.runOnIdle { assertEquals(2, model.history(model.accounts.value!!.first()).value!!.size) }
+        tap("Balance history")
+        await("No recorded values yet.")
+        capture("balances")
+    }
+
+    @Test fun editsOnlyAfterConfirmation() {
+        demo()
+        tap("Activity")
+        tap("Neighborhood Market")
+        icon("Edit transaction")
+        field("Name", "Local market")
+        server.rejected = true
+        await("Save").performScrollTo().performClick()
+        await("Check the details and try again.")
+        ui.runOnIdle { assertEquals("Neighborhood Market", model.recent.value!!.first().name) }
+        assertEquals(1, server.requests.count { it.startsWith("PATCH") })
+        server.rejected = false
+        await("Save").performScrollTo().performClick()
+        ui.waitUntil(5_000) { model.stack.lastOrNull() is Screen.Detail || server.requests.count { it.startsWith("PATCH") } == 2 }
+        ui.waitUntil(5_000) { model.stack.lastOrNull() is Screen.Detail }
+        await("Local market")
+        ui.runOnIdle {
+            assertEquals("Local market", model.recent.value!!.first().name)
+            assertEquals("Local market", model.activity.value!!.first().name)
+        }
+    }
+
+    @Test fun destinationStaysWithChat() {
+        demo()
+        tap("Chat")
+        tap("This device")
+        ui.onNode(hasSetTextAction()).performTextInput("Question for this device")
+        icon("Send")
+        ui.waitUntil(5_000) { model.chat?.detail?.messages?.size == 2 }
+        ui.onNodeWithContentDescription("A reply on this device").assertExists()
+        assertFalse(server.sent)
+        icon("New chat")
+        ui.onNode(hasSetTextAction()).performTextInput("How am I doing?")
+        icon("Send")
+        ui.waitUntil(5_000) { server.sent && model.chat?.sending == false }
+        ui.onNodeWithContentDescription("Your typed Sure response.").assertExists()
+        capture("conversation")
+        if (ui.onAllNodes(hasText("Chats") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()) tap("Chats")
+        ui.waitUntil(5_000) { ui.onAllNodesWithContentDescription("Question for this device").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("Question for this device").performClick()
+        ui.waitUntil(5_000) { model.chat?.destination == Destination.Device }
+        ui.onNodeWithContentDescription("A reply on this device").assertExists()
+    }
+
+    @Test fun settingsAndLogout() {
+        demo()
+        tap("More")
+        await("Settings").performScrollTo().performClick()
+        await("Appearance").performScrollTo().performClick()
+        tap("Hide amounts")
+        ui.runOnIdle { assertTrue(model.privacy) }
+        icon("Back")
+        await("Log out").performScrollTo().performClick()
+        await("Log out?")
+        ui.onAllNodesWithText("Log out").onLast().performClick()
+        await("Get started")
+        ui.waitUntil(5_000) { !model.busy }
+        assertTrue(storage.map.keys.all { it == "installation" })
+        assertNull(model.client)
+    }
+
+    @Test fun releasePolicyStopsBeforeCredentials() {
+        entitled = false
+        launch()
+        tap("Get started")
+        await("My Sure server").assertIsNotEnabled()
+        await("On this device").assertIsNotEnabled()
+        await("Try the demo").assertIsEnabled()
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test fun signInWithCode() {
+        server.mfa = true
+        launch()
+        tap("Get started")
+        tap("My Sure server")
+        field("Server address", "https://sure.example:8443/our%20home")
+        tap("Connect")
+        field("Email", "sample@example.invalid")
+        field("Password", "sample")
+        tap("Sign in")
+        field("Code", "123456")
+        tap("Verify")
+        tap("Open Sure")
+        await("Net worth")
+        assertEquals("https://sure.example:8443/our%20home", model.client!!.server.address)
+    }
+
+    @Test fun offlineDoesNotClearIdentity() {
+        demo()
+        server.offline = true
+        icon("Refresh")
+        await("Offline")
+        ui.waitUntil(5_000) { model.resources.none { it.loading } }
+        ui.runOnIdle {
+            assertNotNull(model.client)
+            assertTrue(model.resources.all { it.data?.fallback == Problem.Offline })
+        }
+        await("Net worth").assertIsDisplayed()
+    }
+}

@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicReference
 class SureClient internal constructor(internal val auth: Authorized, verified: List<Account>? = null) {
     val server: Server get() = auth.server
     val connectionId get() = auth.downloads.sessionId
+    val usesApiKey get() = auth.usesApiKey
     private val initial = AtomicReference(verified)
     val transactions = Transactions(auth)
     val chats = Chats(auth)

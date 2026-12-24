@@ -1,0 +1,331 @@
+package am.sure.insights.ui
+
+import am.sure.core.api.*
+import am.sure.core.domain.*
+import am.sure.core.session.*
+import androidx.compose.runtime.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import java.time.Clock
+import java.time.LocalDate
+import java.time.YearMonth
+
+enum class Step { Launch, Welcome, Choice, Address, Login, Code, Signup, Link, Import, Ready, Connected }
+enum class Tab { Home, Activity, Plan, Chat, More }
+enum class Section { Accounts, Bills, Investments, Rules, Sync, Tags, Transfers, Imports, Exports, Settings }
+sealed interface Screen {
+    data class More(val section: Section) : Screen
+    data class HistoryList(val account: Account?) : Screen
+    data class Detail(val transaction: Transaction) : Screen
+    data class Editor(val transaction: Transaction?, val accountId: String? = null) : Screen
+    data class AccountValues(val account: Account) : Screen
+    data class Settings(val page: SettingsPage) : Screen
+    data class InvestmentAccount(val account: Account) : Screen
+    data class HoldingInfo(val holding: Holding) : Screen
+    data class Flow(val month: YearMonth) : Screen
+    data class ImportInfo(val job: ImportJob) : Screen
+    data class RuleInfo(val rule: Rule) : Screen
+}
+enum class SettingsPage { Server, Account, Appearance, Privacy, Developer }
+
+class SureModel(
+    private val connection: Connection,
+    val localChats: LocalChats,
+    private val browser: BrowserAuth,
+    private val storage: PrivateStorage,
+    val clock: Clock,
+    val documents: am.sure.insights.platform.DocumentAccess,
+) : ViewModel() {
+    var step by mutableStateOf(Step.Launch)
+        private set
+    var client by mutableStateOf<SureClient?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var problem by mutableStateOf<Problem?>(null)
+        private set
+    var server by mutableStateOf<Server?>(null)
+        private set
+    var providers by mutableStateOf(emptyList<Provider>())
+        private set
+    var link by mutableStateOf<AccountLink?>(null)
+        private set
+    var email by mutableStateOf("")
+    var password by mutableStateOf("")
+    var tab by mutableStateOf(Tab.Home)
+        private set
+    private val stacks = mutableStateMapOf<Tab, List<Screen>>()
+    val stack: List<Screen> get() = stacks[tab].orEmpty()
+    var privacy by mutableStateOf(false)
+        private set
+    var refreshId by mutableIntStateOf(0)
+        private set
+    var chat by mutableStateOf<ChatState?>(null)
+        private set
+    val selfHosted get() = connection.selfHostedAvailable
+    val today: LocalDate get() = LocalDate.now(clock)
+
+    val accounts = Resource<List<Account>>()
+    val balances = Resource<BalanceSheet>()
+    val recent = Resource<List<Transaction>>()
+    val activity = Resource<List<Transaction>>()
+    val budget = Resource<Budget?>()
+    val insights = Resource<List<Insight>>()
+    val summary = Resource<CashFlow>()
+    val comparison = Resource<CashFlow>()
+    var month by mutableStateOf(YearMonth.now(clock))
+        private set
+    var comparisonMonth by mutableStateOf(month)
+        private set
+    val resources get() = listOf(accounts, balances, recent, activity, budget, insights, summary, comparison)
+    private val histories = mutableMapOf<String, Resource<List<Transaction>>>()
+    private val filters = mutableMapOf<String, ActivityFilter>()
+    fun filters(scope: Screen.HistoryList?) = filters.getOrPut(
+        if (scope == null) "all" else scope.account?.id ?: "recent"
+    ) { ActivityFilter() }
+    private var setupJob: Job? = null
+    private var financeJob: Job? = null
+    private var preferenceJob: Job? = null
+    private var monthJob: Job? = null
+    private var comparisonJob: Job? = null
+
+    init { restore() }
+
+    fun restore() = attempt {
+        val current = io {
+            val restored = connection.restore()
+            restored to (storage.read("hideAmounts")?.firstOrNull() == 1.toByte())
+        }
+        privacy = current.second
+        current.first?.let { install(it, restored = true) } ?: run { step = Step.Welcome }
+    }
+
+    private suspend fun <T> io(action: suspend () -> T) = withContext(Dispatchers.IO) { action() }
+
+    private fun attempt(action: suspend () -> Unit) {
+        if (busy) return
+        problem = null
+        busy = true
+        setupJob = viewModelScope.launch {
+            try {
+                action()
+            } catch (error: Failure) {
+                if (error.problem == Problem.CodeRequired) step = Step.Code
+                problem = error.problem
+            } finally {
+                if (isActive) busy = false
+            }
+        }
+    }
+
+    fun clearProblem() { problem = null }
+
+    fun go(target: Step) {
+        setupJob?.cancel()
+        busy = false
+        problem = null
+        if (target !in listOf(Step.Login, Step.Code)) {
+            email = ""
+            password = ""
+        }
+        if (target != Step.Link) link = null
+        if (target in listOf(Step.Welcome, Step.Choice, Step.Address, Step.Connected)) {
+            providers = emptyList()
+            server = null
+        }
+        step = target
+    }
+
+    fun backSetup() = go(when (step) {
+        Step.Choice -> Step.Welcome
+        Step.Address -> if (client == null) Step.Choice else Step.Connected
+        Step.Code, Step.Signup, Step.Link -> Step.Login
+        Step.Login -> Step.Address
+        Step.Ready, Step.Import -> Step.Connected
+        else -> Step.Welcome
+    })
+
+    fun probe(raw: String) = attempt {
+        val address = Server.parse(raw)
+        val options = io { connection.probe(address) }
+        server = address
+        providers = options
+        email = ""
+        password = ""
+        step = Step.Login
+    }
+
+    fun demo() = attempt { install(io { connection.demo() }) }
+    fun login(code: String? = null) = authenticate { connection.password(it, email, password, code) }
+    fun key(key: String) = authenticate { connection.apiKey(it, key) }
+    fun signUp(first: String?, last: String?, invite: String?) =
+        authenticate { connection.signUp(it, email, password, first, last, invite) }
+
+    fun passkey() = authenticate { connection.passkey(it, browser) }
+    fun provider(provider: Provider) = attempt {
+        val address = server ?: return@attempt
+        when (val result = io { connection.provider(address, provider, browser) }) {
+            is ProviderResult.Connected -> install(result.client)
+            is ProviderResult.Link -> {
+                go(Step.Link)
+                link = result.account
+                email = result.account.email.orEmpty()
+            }
+        }
+    }
+
+    fun linkAccount() = authenticate { connection.link(requireNotNull(link), email, password) }
+    fun createLinked(first: String?, last: String?) =
+        authenticate { connection.create(requireNotNull(link), first, last) }
+
+    private fun authenticate(action: suspend (Server) -> SureClient) = attempt {
+        val selected = server ?: return@attempt
+        install(io { action(selected) })
+    }
+
+    private fun resetFinancialState() {
+        financeJob?.cancel()
+        monthJob?.cancel()
+        comparisonJob?.cancel()
+        histories.clear()
+        filters.clear()
+        resources.forEach { it.clear() }
+        month = YearMonth.now(clock)
+        comparisonMonth = month
+        stacks.clear()
+        tab = Tab.Home
+        chat?.close()
+        chat = null
+    }
+
+    private fun install(value: SureClient, restored: Boolean = false) {
+        resetFinancialState()
+        client = value
+        chat = ChatState(value.chats, localChats, clock, viewModelScope)
+        step = if (restored) Step.Connected else Step.Import
+        email = ""
+        password = ""
+        server = null
+        link = null
+        providers = emptyList()
+        refresh()
+    }
+
+    fun refresh() {
+        val api = client ?: return
+        financeJob?.cancel()
+        monthJob?.cancel()
+        comparisonJob?.cancel()
+        refreshId++
+        val day = today
+        financeJob = viewModelScope.launch {
+            supervisorScope {
+                launch { accounts.fetch { api.accounts() } }
+                launch { balances.fetch { api.balanceSheet() } }
+                launch { recent.fetch { api.transactions.history(History.recent(clock)) } }
+                launch { activity.fetch { api.transactions.history(History(day.minusDays(30), day)) } }
+                launch { budget.fetch { api.budget() } }
+                launch { insights.fetch { api.insights() } }
+                launch {
+                    val target = month
+                    summary.fetch { api.cashFlow(target) }
+                    if (comparisonMonth == target && month == target) comparison.copyFrom(summary)
+                }
+                if (comparisonMonth != month) launch { comparison.fetch { api.cashFlow(comparisonMonth) } }
+                histories.toMap().forEach { (id, resource) ->
+                    launch { resource.fetch { api.transactions.history(History.account(id, clock)) } }
+                }
+            }
+            if (step == Step.Import && client === api) {
+                step = if (api.server.isDemo && accounts.value != null) Step.Connected else Step.Ready
+            }
+        }
+    }
+
+    fun chooseMonth(target: YearMonth, forComparison: Boolean) {
+        val api = client ?: return
+        val current = YearMonth.now(clock)
+        if (target > current || target < current.minusMonths(11)) return
+        if (forComparison) {
+            comparisonMonth = target
+            comparisonJob?.cancel()
+            comparison.clear()
+            if (target == month && summary.value != null) comparison.copyFrom(summary)
+            else comparisonJob = viewModelScope.launch { comparison.fetch { api.cashFlow(target) } }
+        } else {
+            month = target
+            monthJob?.cancel()
+            summary.clear()
+            if (target == comparisonMonth && comparison.value != null) summary.copyFrom(comparison)
+            else monthJob = viewModelScope.launch { summary.fetch { api.cashFlow(target) } }
+        }
+    }
+
+    fun history(account: Account?): Resource<List<Transaction>> {
+        if (account == null) return recent
+        return histories.getOrPut(account.id) { Resource() }
+    }
+
+    fun showHistory(account: Account?) {
+        val api = client ?: return
+        push(Screen.HistoryList(account))
+        if (account != null) {
+            val resource = history(account)
+            viewModelScope.launch { resource.fetch { api.transactions.history(History.account(account.id, clock)) } }
+        }
+    }
+
+    fun changed(id: String, record: Transaction?) {
+        fun revise(list: Resource<List<Transaction>>, start: LocalDate, account: String? = null) {
+            list.modify { rows ->
+                val update = record?.takeIf { it.date in start..today && (account == null || it.account.id == account) }
+                (rows.filterNot { it.id == id } + listOfNotNull(update))
+                    .sortedWith(compareByDescending<Transaction> { it.date }.thenBy { it.id })
+            }
+        }
+        revise(recent, today.minusDays(6))
+        revise(activity, today.minusDays(30))
+        histories.forEach { (account, list) -> revise(list, today.minusDays(30), account) }
+        stacks.toMap().forEach { (tab, pages) ->
+            stacks[tab] = pages.mapNotNull {
+                if (it is Screen.Detail && it.transaction.id == id) record?.let(Screen::Detail) else it
+            }
+        }
+    }
+
+    fun changeTab(next: Tab) {
+        if (tab == next) stacks[tab] = emptyList()
+        tab = next
+    }
+
+    fun push(screen: Screen) { stacks[tab] = stack + screen }
+    fun pop() { stacks[tab] = stack.dropLast(1) }
+    fun select(section: Section) { stacks[Tab.More] = listOf(Screen.More(section)) }
+
+    fun hideAmounts(enabled: Boolean) {
+        privacy = enabled
+        val previous = preferenceJob
+        preferenceJob = viewModelScope.launch {
+            previous?.join()
+            try {
+                io { storage.replace("hideAmounts", byteArrayOf(if (enabled) 1 else 0)) }
+            } catch (error: Failure) { problem = error.problem }
+        }
+    }
+
+    fun logout(delete: Boolean = false) = attempt {
+        if (delete) io { client?.deleteAccount() }
+        preferenceJob?.join()
+        resetFinancialState()
+        client = null
+        privacy = false
+        step = Step.Welcome
+        io {
+            try { connection.logout() } finally {
+                localChats.clear()
+                storage.replace("hideAmounts", null)
+            }
+        }
+    }
+}

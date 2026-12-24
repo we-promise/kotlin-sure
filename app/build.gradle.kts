@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "am.sure.insights"
     compileSdk = 36
+    sourceSets.getByName("androidTest").assets.directories.add("../core/src/test/resources")
     defaultConfig {
         applicationId = "am.sure.insights"
         minSdk = 26
@@ -35,9 +36,11 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
     val compose = platform("androidx.compose:compose-bom:2026.03.01")
     implementation(compose)
     androidTestImplementation(compose)
+    androidTestImplementation("com.squareup.okhttp3:okhttp:5.3.2")
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")

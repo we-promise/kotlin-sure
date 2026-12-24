@@ -47,6 +47,7 @@ internal class Authorized(
     private val install: String,
 ) {
     private val rotation = Mutex()
+    val usesApiKey: Boolean get() = credentials().key
 
     fun header(): Pair<String, String> {
         downloads.current()

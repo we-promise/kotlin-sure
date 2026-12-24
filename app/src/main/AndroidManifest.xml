@@ -3,6 +3,7 @@
     <application
         android:name=".SureApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"

@@ -58,7 +58,7 @@ class Chats internal constructor(
         auth.downloads.invalidate("chats")
     }
 
-    suspend fun send(id: String, text: String, accepted: (Message) -> Unit = {}): ThreadDetail {
+    suspend fun send(id: String, text: String, accepted: suspend (Message) -> Unit = {}): ThreadDetail {
         validInput(text.isNotBlank())
         val chatId = id.uuid()
         val prior = live(chatId).messages.mapTo(mutableSetOf()) { it.id }

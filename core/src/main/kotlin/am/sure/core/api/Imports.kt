@@ -70,8 +70,16 @@ class Imports internal constructor(private val auth: Authorized) {
         }, page, data.meta.total_pages, data.meta.total_count)
     }
 
-    suspend fun check(csv: Csv): FileCheck {
-        val payload = auth.request("imports/preflight", Method.POST, body = csv.body(false))
+    suspend fun check(csv: Csv): FileCheck = checkBody(csv.body(false))
+
+    suspend fun checkArchive(text: String): FileCheck {
+        validInput(text.isNotBlank() && '\u0000' !in text)
+        if (text.encodeToByteArray().size > 10 * 1024 * 1024) throw Failure(Problem.TooLarge)
+        return checkBody(wire.encodeToString(CsvBody(text, "SureImport")))
+    }
+
+    private suspend fun checkBody(body: String): FileCheck {
+        val payload = auth.request("imports/preflight", Method.POST, body = body)
         val result = decode<Preflight>(payload).data
         requireData(result.stats.rows_count >= 0)
         return FileCheck(result.valid, result.stats.rows_count, result.headers.orEmpty(), result.warnings,
@@ -80,7 +88,9 @@ class Imports internal constructor(private val auth: Authorized) {
 
     suspend fun publish(csv: Csv): ImportJob {
         val body = auth.request("imports", Method.POST, body = csv.body(true), expected = setOf(201))
-        return decode<JobResult>(body).data.record()
+        val job = decode<JobResult>(body).data.record()
+        auth.downloads.invalidate()
+        return job
     }
 
     /** Reusing the file's session identifier on a manual retry skips confirmed sequences. */
@@ -107,6 +117,7 @@ class Imports internal constructor(private val auth: Authorized) {
                 progress(sequence, parts.size)
             }
             state = accepted(auth.request("$route/publish", Method.POST, expected = setOf(202)))
+            auth.downloads.invalidate()
         }
         repeat(30) {
             if (state.status == "complete" || state.status == "failed") return state.status

@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Sure</string>
+    <string name="welcome_title">Descubre en qué se fue tu dinero este mes.</string>
+    <string name="get_started">Empezar</string>
+    <string name="illustration">Ilustración del gasto mensual y tres categorías</string>
+    <string name="food">Comida</string>
+    <string name="shopping">Compras</string>
+    <string name="transport">Transporte</string>
+    <string name="spending">Gastos</string>
+    <string name="sample_less">$212.20 menos que el mes pasado</string>
+    <string name="own_server">Mi servidor de Sure</string>
+    <string name="try_demo">Probar la demo</string>
+    <string name="demo_detail">Explora Sure con datos de ejemplo</string>
+    <string name="own_detail">Conéctate a tu propio servidor</string>
+    <string name="dev_only">Disponible en compilaciones de desarrollo</string>
+    <string name="wallet_unavailable">No se pueden compartir cuentas de Wallet en Android.</string>
+    <string name="device">En este dispositivo</string>
+</resources>

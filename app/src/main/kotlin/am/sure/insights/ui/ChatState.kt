@@ -1,0 +1,177 @@
+package am.sure.insights.ui
+
+import am.sure.core.api.*
+import am.sure.core.domain.*
+import am.sure.core.session.LocalChats
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+
+/** Session-bound. A server thread never becomes a local thread or vice versa. */
+class ChatState(
+    private val api: Chats,
+    private val local: LocalChats,
+    private val clock: Clock,
+    parent: CoroutineScope,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+    private val main = parent.coroutineContext.minusKey(Job)
+    var detail by mutableStateOf<ThreadDetail?>(null)
+        private set
+    var draft by mutableStateOf("")
+    var destination by mutableStateOf(Destination.Server)
+        private set
+    var showingList by mutableStateOf(false)
+    var sending by mutableStateOf(false)
+        private set
+    var opening by mutableStateOf(false)
+        private set
+    var problem by mutableStateOf<Problem?>(null)
+        private set
+    var revision by mutableIntStateOf(0)
+        private set
+    var lastActivity: Instant? = null
+        private set
+
+    val busy get() = sending || opening
+    fun close() = scope.cancel()
+
+    fun choose(value: Destination) {
+        if (busy || detail != null) return
+        destination = value
+        problem = null
+    }
+
+    fun start() {
+        if (busy) return
+        destination = Destination.Server
+        detail = null
+        draft = ""
+        problem = null
+        showingList = false
+        lastActivity = null
+    }
+
+    fun resume() {
+        if (busy || detail == null) return
+        if (lastActivity?.let { Duration.between(it, clock.instant()) < Duration.ofMinutes(10) } != true) start()
+    }
+
+    private fun accept(thread: ThreadDetail) {
+        detail = thread
+        destination = thread.chat.destination
+        lastActivity = clock.instant()
+    }
+
+    fun open(item: Conversation) {
+        if (busy) return
+        opening = true
+        problem = null
+        scope.launch {
+            try {
+                val data = withContext(io) {
+                    when (item.destination) {
+                        Destination.Server -> api.open(item.id).let { it.value to it.fallback }
+                        Destination.Device -> local.open(item.id) to null
+                    }
+                }
+                if (detail?.chat?.matches(item) != true) draft = ""
+                accept(data.first)
+                problem = data.second
+                showingList = false
+            } catch (failure: Failure) {
+                problem = failure.problem
+            } finally {
+                opening = false
+            }
+        }
+    }
+
+    fun send(localContext: () -> String) {
+        val text = draft.trim()
+        if (text.isEmpty() || busy) return
+        val chat = detail
+        val target = chat?.chat?.destination ?: destination
+        val facts = if (target == Destination.Device) localContext() else ""
+        sending = true
+        problem = null
+        scope.launch {
+            try {
+                val result = withContext(io) {
+                    when (target) {
+                        Destination.Device -> local.send(chat?.chat?.id, text, facts)
+                        Destination.Server -> {
+                            val thread = chat ?: ThreadDetail(api.create(text.take(60)), emptyList()).also {
+                                withContext(main) { accept(it); revision++ }
+                            }
+                            api.send(thread.chat.id, text) { submitted ->
+                                withContext(main) {
+                                    val messages = thread.messages + submitted
+                                    draft = ""
+                                    accept(ThreadDetail(thread.chat.copy(count = messages.size,
+                                        updated = submitted.sent), messages))
+                                }
+                            }
+                        }
+                    }
+                }
+                draft = ""
+                accept(result)
+                revision++
+            } catch (failure: Failure) {
+                problem = failure.problem
+                revision++
+            } finally {
+                sending = false
+            }
+        }
+    }
+
+    private fun Conversation.matches(other: Conversation) = id == other.id && destination == other.destination
+
+    suspend fun save(item: Conversation, title: String?) {
+        when (item.destination) {
+            Destination.Server -> if (title == null) api.delete(item.id) else api.rename(item.id, title)
+            Destination.Device -> if (title == null) local.delete(item.id) else local.rename(item.id, title)
+        }
+    }
+
+    fun saved(item: Conversation, title: String?) {
+        val current = detail
+        if (current != null && current.chat.matches(item)) {
+            if (title == null) {
+                start()
+                showingList = true
+            } else detail = current.copy(chat = current.chat.copy(title = title))
+        }
+        revision++
+    }
+}
+
+/** The device prompt is created only on explicit local send. No cloud API consumes it. */
+internal fun SureModel.localContext() = buildString {
+    appendLine("Today: $today. These are downloaded snapshots, not live financial advice.")
+    fun amount(value: Money) = value.amount.toPlainString() + " " + value.currency
+    balances.data?.let {
+        appendLine("Net worth at ${it.fetchedAt}: ${amount(it.value.netWorth)}.")
+    }
+    accounts.data?.let {
+        appendLine("Accounts as of ${it.fetchedAt}:")
+        it.value.take(16).forEach { row -> appendLine("${row.name.take(50)} ${amount(row.shownBalance)}") }
+    }
+    budget.value?.let { item ->
+        appendLine("Budget ${item.from} to ${item.to}.")
+        item.limit?.let { appendLine("Limit ${amount(it)}") }
+        item.spent?.let { appendLine("Spent ${amount(it)}") }
+        item.available?.let { appendLine("Available ${amount(it)}") }
+    }
+    recent.data?.let {
+        appendLine("Up to 12 recent transactions downloaded at ${it.fetchedAt}:")
+        it.value.take(12).forEach { row ->
+            appendLine("${row.date} ${row.nature} ${row.name.take(50)} ${amount(row.money)}")
+        }
+    }
+}
