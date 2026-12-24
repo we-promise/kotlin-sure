@@ -9,9 +9,15 @@ import am.sure.insights.platform.OnDeviceAssistant
 import android.app.Application
 import android.os.Build
 import java.time.Clock
+import java.time.ZoneId
 
 class SureApplication : Application() {
-    val clock: Clock = Clock.systemDefaultZone()
+    // Read the current zone on use. The process can outlive a change to the device's zone.
+    val clock: Clock = object : Clock() {
+        override fun getZone(): ZoneId = ZoneId.systemDefault()
+        override fun withZone(zone: ZoneId): Clock = system(zone)
+        override fun instant() = systemUTC().instant()
+    }
     val vault by lazy { AndroidVault(this) }
     val reporting by lazy { am.sure.insights.platform.deviceReporting(vault) }
     val icons by lazy { am.sure.insights.platform.AndroidLauncherIcons(this) }

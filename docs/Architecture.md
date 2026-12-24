@@ -37,11 +37,13 @@ Complete validated reads for accounts, balance sheets, insights, budgets, monthl
 
 Only loss of connectivity or suspended access can fall back to downloaded responses. Authorization, validation, decoding and server errors stay distinct. While the first live request is running, Home can preview a saved balance. The sync indicator explains its age and clears the preview if the server rejects it. It reports the oldest affected download, supports retry and can be dismissed until the status changes.
 
-Transaction reads are keyed by the exact account and date range. In the absence of an exact download, a rolling list can show an older complete window with its original dates. Bill matching uses only the exact requested window. Bank connection times are fetched live and matched by `linked_account_ids`. The sync history explicitly labels the newest page and the server’s total.
+The foreground app checks the device date on start, at midnight and when the device clock or time zone changes. A new date refreshes the seven-day and 31-day windows, including open account lists. Transaction reads are keyed by the exact account and date range. In the absence of an exact download, a rolling list can show an older complete window with its original dates. Bill matching uses only the exact requested window. Bank connection times are fetched live and matched by `linked_account_ids`. The sync history explicitly labels the newest page and the server’s total.
 
 ## Money and writes
 
 Amounts use `BigDecimal` or integer minor units with the pinned Sure currency registry. The transaction mapper uses signed minor units, or derives the sign once from classification when only absolute minor units are supplied. All-account net worth comes from the balance sheet. The app never constructs its own cross-currency balance. Holdings and trade prices supplied as formatted strings remain opaque.
+
+Home’s income summary starts on the previous month on days 1–3, then defaults to the current month for new sessions. Its stepper can reach earlier history. Spending always starts on the current month, with the preceding eleven months available. On a change of month, an open summary keeps its selected month. Spending follows the current month unless the person chose a historical month still in the picker.
 
 The Plan budget and its category spending form one validated download. The separate whole-month figures come from a live read keyed to that budget and currency. A failed supplemental read omits that card without hiding the categories. A previous card for the same budget may remain in memory during a network outage.
 

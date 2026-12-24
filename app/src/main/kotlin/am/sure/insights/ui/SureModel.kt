@@ -80,7 +80,10 @@ class SureModel(
     var chat by mutableStateOf<ChatState?>(null)
         private set
     val selfHosted get() = connection.selfHostedAvailable
-    val today: LocalDate get() = LocalDate.now(clock)
+    private var periods by mutableStateOf(HomePeriods(LocalDate.now(clock)))
+    val today: LocalDate get() = periods.day
+    val month get() = periods.summary
+    val comparisonMonth get() = periods.spending
 
     var importTotal by mutableStateOf<Int?>(null)
         private set
@@ -96,10 +99,6 @@ class SureModel(
     val insights = Resource<List<Insight>>()
     val summary = Resource<CashFlow>()
     val comparison = Resource<CashFlow>()
-    var month by mutableStateOf(YearMonth.now(clock))
-        private set
-    var comparisonMonth by mutableStateOf(month)
-        private set
     val accountHistories get() = histories.values.toList()
     val resources get() = listOf(accounts, balances, recent, activity, budget, insights, summary, comparison)
     private val histories = mutableStateMapOf<String, Resource<List<Transaction>>>()
@@ -193,7 +192,7 @@ class SureModel(
         }
         step = target
         when {
-            target == Step.Connected -> finishedSetup()
+            target == Step.Connected -> { finishedSetup(); onForeground() }
             client == null && target in listOf(Step.Welcome, Step.Choice, Step.Address) -> {
                 // Never persist unfinished sign-in fields, MFA codes, or a provider link.
                 val path = when (target) {
@@ -288,8 +287,7 @@ class SureModel(
         lastTransactionAccount = null
         filters.clear()
         resources.forEach { it.clear() }
-        month = YearMonth.now(clock)
-        comparisonMonth = month
+        periods = HomePeriods(LocalDate.now(clock))
         stacks.clear()
         tab = Tab.Home
         chat?.close()
@@ -316,6 +314,10 @@ class SureModel(
         refresh()
     }
 
+    fun onForeground() {
+        if (step == Step.Connected && LocalDate.now(clock) != today) refresh()
+    }
+
     fun refresh() = refreshFinance(reloadLists = true)
 
     private fun refreshFinance(reloadLists: Boolean) {
@@ -324,7 +326,12 @@ class SureModel(
         monthJob?.cancel()
         comparisonJob?.cancel()
         refreshId++
-        val day = today
+        val day = LocalDate.now(clock)
+        val reloadHistory = reloadLists || day != today
+        val before = periods
+        periods = before.onDate(day)
+        if (before.summary != month) summary.clear()
+        if (before.spending != comparisonMonth) comparison.clear()
         val importing = step == Step.Import || step == Step.Ready
         if (importing) step = Step.Import
         financeJob = viewModelScope.launch {
@@ -335,10 +342,10 @@ class SureModel(
                 }
                 launch { accounts.fetch { api.accounts() } }
                 launch { balances.fetch { api.balanceSheet() } }
-                if (reloadLists || recent.data == null) launch {
+                if (reloadHistory || recent.data == null) launch {
                     recent.fetch { api.transactions.window(History(day.minusDays(6), day)) }
                 }
-                if (reloadLists || activity.data == null) launch {
+                if (reloadHistory || activity.data == null) launch {
                     activity.fetch { api.transactions.window(History(day.minusDays(30), day)) }
                 }
                 launch { refreshBudget(api) }
@@ -353,7 +360,7 @@ class SureModel(
                 }
                 if (comparisonMonth != month) launch { comparison.fetch { api.cashFlow(comparisonMonth) } }
                 histories.toMap().forEach { (id, resource) ->
-                    if (reloadLists || resource.data == null) launch {
+                    if (reloadHistory || resource.data == null) launch {
                         resource.fetch { api.transactions.window(History(day.minusDays(30), day, setOf(id))) }
                     }
                 }
@@ -413,16 +420,15 @@ class SureModel(
 
     fun chooseMonth(target: YearMonth, forComparison: Boolean) {
         val api = client ?: return
-        val current = YearMonth.now(clock)
-        if (target > current || target < current.minusMonths(11)) return
+        val selected = periods.select(target, forComparison)
+        if (selected === periods) return
+        periods = selected
         if (forComparison) {
-            comparisonMonth = target
             comparisonJob?.cancel()
             comparison.clear()
             if (target == month && summary.value != null) comparison.copyFrom(summary)
             else comparisonJob = viewModelScope.launch { comparison.fetch { api.cashFlow(target) } }
         } else {
-            month = target
             monthJob?.cancel()
             summary.clear()
             if (target == comparisonMonth && comparison.value != null) summary.copyFrom(comparison)

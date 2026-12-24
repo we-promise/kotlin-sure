@@ -36,7 +36,12 @@ class SureUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val storage = TestStorage()
     private val server = TestServer(instrumentation.context.assets)
-    private val clock = Clock.fixed(Instant.parse("2024-02-15T15:00:00Z"), ZoneOffset.UTC)
+    @Volatile private var now = Instant.parse("2024-02-15T15:00:00Z")
+    private val clock = object : Clock() {
+        override fun instant() = now
+        override fun getZone() = ZoneOffset.UTC
+        override fun withZone(zone: java.time.ZoneId): Clock = fixed(now, zone)
+    }
     private lateinit var model: SureModel
     private val icons = object : LauncherIcons {
         var value = LauncherIcon.Sure
@@ -612,6 +617,35 @@ class SureUiTest {
         } finally {
             launcher.select(original)
         }
+    }
+
+    @Test fun returningOnANewDayUpdatesAllRollingWindowsButKeepsTheirRealOfflineCoverage() {
+        demo()
+        val account = model.accounts.value!!.first()
+        ui.runOnIdle { model.showHistory(account) }
+        ui.waitUntil(5_000) { model.history(account).data != null }
+        val lists = listOf(model.recent, model.activity, model.history(account))
+        val original = model.today
+        val originalVersion = model.refreshId
+        ui.runOnIdle {
+            model.onForeground()
+            assertEquals(originalVersion, model.refreshId)
+            server.offline = true
+            now = now.plusSeconds(86400)
+            model.onForeground()
+        }
+        ui.waitUntil(5_000) { lists.all { it.data?.fallback == Problem.Offline } }
+        ui.runOnIdle {
+            assertEquals(original.plusDays(1), model.today)
+            assertTrue(lists.all { it.data?.coverage?.end == original })
+            assertTrue(model.stack.last() is Screen.HistoryList)
+            server.offline = false
+            model.refresh()
+        }
+        ui.waitUntil(5_000) { lists.all { it.data?.coverage?.end == original.plusDays(1) } }
+        assertEquals(original.minusDays(5), model.recent.data!!.coverage!!.start)
+        assertEquals(original.minusDays(29), model.activity.data!!.coverage!!.start)
+        assertEquals(setOf(account.id), model.history(account).data!!.coverage!!.accounts)
     }
 
     @Test fun offlineDoesNotClearIdentity() {

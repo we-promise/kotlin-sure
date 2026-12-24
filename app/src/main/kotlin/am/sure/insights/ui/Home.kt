@@ -124,7 +124,7 @@ private fun Spending(model: SureModel) {
     }
     if (open) Sheet("Spending month", { open = false }) {
         repeat(12) { offset ->
-            val period = YearMonth.now(model.clock).minusMonths(offset.toLong())
+            val period = YearMonth.from(model.today).minusMonths(offset.toLong())
             MenuRow(formatter.format(period), selected = period == month) {
                 open = false
                 model.chooseMonth(period, true)
@@ -136,14 +136,14 @@ private fun Spending(model: SureModel) {
 @Composable
 private fun Summary(model: SureModel) {
     val month = model.month
-    val current = YearMonth.now(model.clock)
+    val current = YearMonth.from(model.today)
     val formatter = DateTimeFormatter.ofPattern("MMMM yyyy", locale())
     Panel {
         TitledActions(title = { Heading(formatter.format(month)) }) {
-            Action("Previous month", Icons.AutoMirrored.Filled.KeyboardArrowLeft, month > current.minusMonths(11)) {
+            Action("Previous month", Icons.AutoMirrored.Filled.KeyboardArrowLeft, month > YearMonth.of(1, 1) && !model.summary.loading) {
                 model.chooseMonth(month.minusMonths(1), false)
             }
-            Action("Next month", Icons.AutoMirrored.Filled.KeyboardArrowRight, month < current) {
+            Action("Next month", Icons.AutoMirrored.Filled.KeyboardArrowRight, month < current && !model.summary.loading) {
                 model.chooseMonth(month.plusMonths(1), false)
             }
         }
@@ -151,7 +151,9 @@ private fun Summary(model: SureModel) {
             Fact("Income", it.income.show(true), amount = true, color = Ink.positive)
             Fact("Spent", it.spending.show(), amount = true)
             RuleLine(0)
-            Fact("Left over", it.net.show(), amount = true, color = if (it.net.amount.signum() < 0) Ink.negative else Ink.text)
+            val overspent = it.net.amount.signum() < 0
+            Fact(if (overspent) "Overspent by" else "Left over", it.net.copy(amount = it.net.amount.abs()).show(),
+                amount = true, color = if (overspent) Ink.negative else Ink.text)
             it.savingsRate?.let { rate -> Fact("Savings rate", rate.setScale(1, RoundingMode.HALF_UP).toPlainString() + "%") }
         }
     }

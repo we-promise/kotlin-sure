@@ -11,7 +11,7 @@ Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the 
 python3 scripts/test_compare_swift.py
 ```
 
-Core tests run without Android. The transport suite starts a loopback HTTPS server with an ephemeral certificate. Only its test client trusts that certificate. It checks request headers, cookie isolation, cancellation, body limits, redirects, gateway responses and single delivery of writes on a 503 with an immediate retry header. They cover typed contract decoding, complete page validation, redirects, redacted reports, credentials, token rotation, server changes, private downloads, date windows, classification and minor units, budgets, cash flow, bills, investments, chats, imports, exports and watch consent. The app unit tests check UI state independent of device rendering, the exact anonymous event payload and synthetic crash report filtering. The [reporting tests](Reporting.md) use no live projects. The shared Wear tests check packet ordering, limits and logout. The comparison tests build temporary Git histories locally.
+Core tests run without Android. The transport suite starts a loopback HTTPS server with an ephemeral certificate. Only its test client trusts that certificate. It checks request headers, cookie isolation, cancellation, body limits, redirects, gateway responses and single delivery of writes on a 503 with an immediate retry header. They cover typed contract decoding, complete page validation, redirects, redacted reports, credentials, token rotation, server changes, private downloads, date windows, classification and minor units, budgets, cash flow, bills, investments, chats, imports, exports and watch consent. The app unit tests check UI state independent of device rendering, the exact anonymous event payload and synthetic crash report filtering. The [reporting tests](Reporting.md) use no live projects. The shared Wear tests check packet ordering, limits and logout. The comparison tests build temporary Git histories locally. Month tests cover the first three days, leap years and the year boundary. A phone test moves the date forward offline and checks every open list after reconnection.
 
 ## Instrumented checks
 
@@ -24,7 +24,7 @@ ANDROID_SERIAL="$PHONE" ./gradlew :app:connectedDebugAndroidTest
 ANDROID_SERIAL="$WATCH" ./gradlew :wear:connectedDebugAndroidTest
 ```
 
-These suites install and remove debug apps. Both debug targets have the package name `am.sure.insights.debug`. Keep them on different devices. The release package is `am.sure.insights`. Never give instrumented tests real financial data. The phone suite uses the production Compose views with a controlled exchange, a fixed clock, fictional records and injected device services. Separate tests exercise the real Android Keystore and launcher aliases within the debug package. Wear UI tests inject synthetic snapshots. Neither suite signs into a live server.
+These suites install and remove debug apps. Both debug targets have the package name `am.sure.insights.debug`. Keep them on different devices. The release package is `am.sure.insights`. Never give instrumented tests real financial data. The phone suite uses the production Compose views with a controlled exchange, a controlled clock, fictional records and injected device services. Separate tests exercise the real Android Keystore and launcher aliases within the debug package. Wear UI tests inject synthetic snapshots. Neither suite signs into a live server.
 
 To check a second layout without another emulator, use a disposable AVD, then restore its defaults.
 
