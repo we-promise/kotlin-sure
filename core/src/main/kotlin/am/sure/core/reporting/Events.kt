@@ -93,7 +93,7 @@ private val Problem.code get() = when (this) {
     Problem.Malformed -> "decoding"
     Problem.Storage -> "storage"
     Problem.Browser -> "browser"
-    Problem.AccountLink -> "account_link"
+    Problem.AccountLink, Problem.LinkExpired, Problem.LinkUnavailable, Problem.CreationUnavailable -> "account_link"
     Problem.InviteRequired -> "invite_required"
     Problem.InvalidInput, Problem.InvalidEmail, Problem.PasswordLength, Problem.PasswordCase,
     Problem.PasswordSymbol, Problem.PasswordNumber -> "validation"

@@ -37,5 +37,8 @@ fun Problem.wording(): String = when (this) {
     Problem.InviteRequired -> stringResource(R.string.problem_invite_required)
     Problem.Browser -> stringResource(R.string.problem_browser)
     Problem.AccountLink -> stringResource(R.string.problem_account_link)
+    Problem.LinkExpired -> stringResource(R.string.problem_link_expired)
+    Problem.LinkUnavailable -> stringResource(R.string.problem_link_unavailable)
+    Problem.CreationUnavailable -> stringResource(R.string.problem_creation_unavailable)
     Problem.StaleSession -> stringResource(R.string.problem_stale_session)
 }

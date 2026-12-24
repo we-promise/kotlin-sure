@@ -709,6 +709,29 @@ class SureUiTest {
         await("Email")
     }
 
+    @Test fun accountCreationShowsOnlyFilteredValidationAndClearsItOnRetry() {
+        server.requireName = true
+        developerLogin()
+        tap("More options")
+        tap("Create an account")
+        field("Email", "sample@example.invalid")
+        field("Password", "Example9!")
+        field("Invitation code (optional)", "Invite-123")
+        tap("Create account")
+        await("Enter your first name.\nChoose your surname.")
+        assertEquals(listOf("Enter your first name.", "Choose your surname."), model.validation)
+        assertNull(model.client)
+        assertFalse("surname" in model.lastSignIn!!.description())
+        assertTrue(storage.map.values.none { "surname" in it.decodeToString() })
+        server.requireName = false
+        field("First name", "Taylor")
+        field("Last name", "River")
+        tap("Create account")
+        tap("Open Sure")
+        await("Net worth")
+        assertTrue(model.validation.isEmpty())
+    }
+
     @Test fun signUpValidatesLocallyAndDeletionWaitsForServerConfirmation() {
         developerLogin()
         tap("More options")

@@ -18,7 +18,7 @@ Each configured service starts enabled. Use **Privacy** in setup or **More → S
 
 ## Usage analytics
 
-The [PostHog capture API](https://posthog.com/docs/api/capture) receives a random anonymous ID unrelated to the installation ID or any Sure identity. The ID changes after a committed sign-in and after logout. The successful sign-in event uses the earlier ID. Opt-out removes the ID. The transport disallows redirects, sends no cookies or Sure headers and keeps no on-disk queue. Person profiles and GeoIP processing are disabled on each event.
+Account creation messages never enter reporting. The expired or unavailable provider paths retain the fixed account-link category. The [PostHog capture API](https://posthog.com/docs/api/capture) receives a random anonymous ID unrelated to the installation ID or any Sure identity. The ID changes after a committed sign-in and after logout. The successful sign-in event uses the earlier ID. Opt-out removes the ID. The transport disallows redirects, sends no cookies or Sure headers and keeps no on-disk queue. Person profiles and GeoIP processing are disabled on each event.
 
 | Event | App properties |
 | --- | --- |

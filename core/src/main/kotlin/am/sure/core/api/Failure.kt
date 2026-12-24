@@ -14,13 +14,13 @@ enum class Problem {
     SignIn, CodeRequired, Scope, Preview, Unavailable, InvalidInput, Conflict,
     RateLimited, Server, Malformed, Storage, Pending, TooLarge, InviteRequired,
     InvalidCode, InvalidEmail, PasswordLength, PasswordCase, PasswordNumber, PasswordSymbol,
-    Browser, AccountLink, StaleSession;
+    Browser, AccountLink, LinkExpired, LinkUnavailable, CreationUnavailable, StaleSession;
 
     val permitsOfflineRead get() = this in setOf(Paused, Offline, Timeout, Dns, Refused)
 }
 
 // Error messages, response bodies and URLs from the network never become diagnostics.
-class Failure(val problem: Problem) : Exception(problem.name)
+open class Failure(val problem: Problem) : Exception(problem.name)
 
 internal fun requireData(valid: Boolean) {
     if (!valid) throw Failure(Problem.Malformed)
@@ -56,7 +56,19 @@ internal inline fun <reified T> decode(response: String): T = decoded { wire.dec
 @Serializable
 private class ErrorBody(val error: String? = null, val mfa_required: Boolean = false)
 
-internal fun apiFailure(code: Int, body: String, route: String): Failure {
+internal fun apiFailure(code: Int, body: String, route: String, sensitive: List<String> = emptyList()): Failure {
+    when (route) {
+        "auth/signup" -> if (code == 422) return accountValidation(body, sensitive)
+        "auth/sso_create_account" -> when (code) {
+            400, 401 -> return Failure(Problem.LinkExpired)
+            403 -> return Failure(Problem.CreationUnavailable)
+            422 -> return accountValidation(body, sensitive)
+        }
+        "auth/sso_link" -> when (code) {
+            400 -> return Failure(Problem.LinkExpired)
+            403 -> return Failure(Problem.LinkUnavailable)
+        }
+    }
     val detail = try { decode<ErrorBody>(body) } catch (_: Failure) { null }
     return Failure(when (code) {
         400, 422 -> Problem.InvalidInput

@@ -31,4 +31,7 @@
     <string name="problem_browser">No se ha completado el inicio de sesión en el navegador. Inténtalo de nuevo.</string>
     <string name="problem_account_link">Este servidor no puede vincular una cuenta que requiere un código de verificación.</string>
     <string name="problem_stale_session">La conexión ha cambiado. Vuelve a abrir esta pantalla.</string>
+    <string name="problem_link_expired">Este enlace de acceso ha caducado. Vuelve atrás y elige tu proveedor otra vez.</string>
+    <string name="problem_link_unavailable">No se puede vincular este inicio de sesión. Consulta con quien administra tu servidor Sure.</string>
+    <string name="problem_creation_unavailable">Sure no puede crear una cuenta con este proveedor. Prueba a vincular una cuenta existente.</string>
 </resources>

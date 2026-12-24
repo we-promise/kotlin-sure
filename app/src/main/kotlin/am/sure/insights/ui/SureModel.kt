@@ -49,6 +49,8 @@ class SureModel(
         private set
     var busy by mutableStateOf(false)
         private set
+    var validation by mutableStateOf<List<String>>(emptyList())
+        private set
     var problem by mutableStateOf<Problem?>(null)
         private set
     var server by mutableStateOf<Server?>(null)
@@ -158,11 +160,13 @@ class SureModel(
     private fun attempt(action: suspend () -> Unit) {
         if (busy) return
         problem = null
+        validation = emptyList()
         busy = true
         setupJob = viewModelScope.launch {
             try {
                 action()
             } catch (error: Failure) {
+                if (error is AccountValidation && (step == Step.Signup || step == Step.Link)) validation = error.sentences
                 if (error.problem == Problem.CodeRequired) step = Step.Code
                 problem = error.problem
             } finally {
@@ -176,6 +180,7 @@ class SureModel(
         setupJob?.cancel()
         busy = false
         problem = null
+        validation = emptyList()
         lastCheck = null
         lastSignIn = null
         addressText = raw
@@ -191,6 +196,7 @@ class SureModel(
         leaving?.cancel()
         busy = false
         problem = null
+        validation = emptyList()
         if (target !in listOf(Step.Login, Step.Code)) {
             email = ""
             password = ""

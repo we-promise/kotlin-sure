@@ -116,7 +116,8 @@ fun Setup(model: SureModel) {
 @Composable private fun Feedback(model: SureModel) {
     if (model.busy) Loading(1, stringResource(R.string.connecting))
     model.problem?.takeUnless { it == Problem.CodeRequired }?.let {
-        Text(it.wording(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.negative)
+        val message = model.validation.takeIf { lines -> lines.isNotEmpty() }?.joinToString("\n") ?: it.wording()
+        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.negative)
         ConnectionDetails(model)
     }
 }

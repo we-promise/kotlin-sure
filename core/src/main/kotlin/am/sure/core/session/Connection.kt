@@ -102,7 +102,7 @@ class Connection(
         if (!password.any { !it.isLetterOrDigit() && !it.isWhitespace() }) throw Failure(Problem.PasswordSymbol)
         fun String?.optional() = this?.trim()?.ifBlank { null }
         val body = Signup(NewUser(address, password, first.optional(), last.optional()), device, invite.optional())
-        return mobile(server, "signup", wire.encodeToString(body))
+        return mobile(server, "signup", wire.encodeToString(body), listOfNotNull(password, invite.optional()))
     }
 
     suspend fun apiKey(server: Server, key: String): SureClient {
@@ -112,9 +112,10 @@ class Connection(
         return verify(server, Credentials(server.address, id(), value, true), ticket)
     }
 
-    internal suspend fun mobile(server: Server, action: String, body: String): SureClient {
+    internal suspend fun mobile(server: Server, action: String, body: String, sensitive: List<String> = emptyList()): SureClient {
         val ticket = begin()
-        val response = transport.send(server, "auth/$action", Method.POST, body = body, expected = setOf(200, 201))
+        val response = transport.send(server, "auth/$action", Method.POST, body = body, expected = setOf(200, 201),
+            sensitive = sensitive)
         return finish(server, decode<Tokens>(response), ticket)
     }
 

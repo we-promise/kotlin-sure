@@ -136,13 +136,14 @@ internal class Transport(
         expected: Set<Int> = setOf(200),
         oauth: Boolean = false,
         form: Boolean = false,
+        sensitive: List<String> = emptyList(),
     ): String {
         val target = server.url(if (oauth) route else "api/v1/$route", query)
         val type = if (form) "application/x-www-form-urlencoded" else "application/json"
         val answer = follow(server, CallSpec(target, method, body, authorization, contentType = type))
             ?: throw Failure(Problem.Gateway)
         answer.rejectInterception()
-        if (answer.status !in expected) throw apiFailure(answer.status, answer.text(), route)
+        if (answer.status !in expected) throw apiFailure(answer.status, answer.text(), route, sensitive)
         return answer.text()
     }
 

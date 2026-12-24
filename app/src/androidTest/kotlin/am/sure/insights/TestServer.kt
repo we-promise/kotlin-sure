@@ -27,6 +27,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var rejectKey = false
     @Volatile var mfa = false
     @Volatile var offerSso = false
+    @Volatile var requireName = false
     @Volatile var allowAi = false
     @Volatile var allowDeletion = false
     @Volatile var sent = false
@@ -113,6 +114,8 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
         return when {
             path == "auth/sso_providers" && offerSso -> json("""{"providers":[{"name":"oidc","label":"Sample provider"}]}""")
             path == "auth/sso_providers" -> json("""{"providers":[]}""")
+            path == "auth/signup" && requireName -> json(
+                """{"errors":["Example9!","Invite-123","Enter your first name.","  ","Choose your surname."]}""", 422)
             path in setOf("auth/signup", "auth/sso_link", "auth/sso_create_account") && spec.method == Method.POST ->
                 json("""{"access_token":"test-session"}""", 201)
             path == "auth/enable_ai" && spec.method == Method.PATCH -> json("""{"user":{"ai_enabled":$allowAi}}""")

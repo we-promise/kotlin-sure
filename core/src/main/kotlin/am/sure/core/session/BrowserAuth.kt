@@ -77,7 +77,8 @@ suspend fun Connection.link(link: AccountLink, email: String, password: String):
 
 suspend fun Connection.create(link: AccountLink, first: String?, last: String?): SureClient {
     validInput(link.allowCreation)
-    return mobile(link.server, "sso_create_account", wire.encodeToString(CreateLink(link.code, first, last)))
+    return mobile(link.server, "sso_create_account", wire.encodeToString(CreateLink(link.code, first, last)),
+        sensitive = listOf(link.code))
 }
 
 private fun encoded(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)

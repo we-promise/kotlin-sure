@@ -93,6 +93,7 @@ suspend fun <T> reportConnection(
         val issue = if (secondFactor && error.problem in setOf(Problem.CodeRequired, Problem.SignIn))
             Problem.InvalidCode else error.problem
         if (issue != Problem.CodeRequired && issue != Problem.StaleSession) complete(issue)
+        if (issue == error.problem) throw error
         throw Failure(issue)
     }
 }

@@ -31,4 +31,7 @@
     <string name="problem_browser">Couldn’t finish browser sign-in. Try again.</string>
     <string name="problem_account_link">This server can’t link an account that needs a verification code.</string>
     <string name="problem_stale_session">The connection changed. Open this screen again.</string>
+    <string name="problem_link_expired">This sign-in link expired. Go back and choose your provider again.</string>
+    <string name="problem_link_unavailable">This sign-in can’t be linked. Check with your Sure administrator.</string>
+    <string name="problem_creation_unavailable">Sure can’t create an account with this provider. Try linking an existing account.</string>
 </resources>
