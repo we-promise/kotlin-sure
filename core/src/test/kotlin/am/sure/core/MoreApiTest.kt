@@ -48,6 +48,12 @@ class MoreApiTest {
         fake.reply(response(collection("data", run, meta = "meta", page = "current_page")))
         assertEquals(3, api.runs(entry.id).single().modified)
         assertEquals(entry.id, fake.calls.last().url.queryParameter("rule_id"))
+        val failed = run.replace("success", "failed").dropLast(1) +
+            ""","rule_name":"  ","error_message":" Check the category. "}"""
+        fake.reply(response(collection("data", failed, meta = "meta", page = "current_page")))
+        val result = api.runs().single()
+        assertNull(result.name)
+        assertEquals("Check the category.", result.errorMessage)
         fake.reply(response(collection("data", run, meta = "meta", page = "current_page")))
         fails(Problem.Malformed) { api.runs(id(9)) }
     }

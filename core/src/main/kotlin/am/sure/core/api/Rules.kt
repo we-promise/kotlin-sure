@@ -14,6 +14,7 @@ data class Action(val kind: String, val value: String?)
 data class RuleRun(
     val id: String, val ruleId: String, val name: String?, val trigger: String, val status: String,
     val queued: Int, val processed: Int, val modified: Int, val pending: Int, val time: Instant,
+    val errorMessage: String? = null,
 )
 
 suspend fun SureClient.rules() = pages<RuleDTO>(id = { it.id }) {
@@ -34,8 +35,8 @@ suspend fun SureClient.runs(ruleId: String? = null): List<RuleRun> = pages<RunDT
 }.map {
     requireData(ruleId == null || it.rule_id.uuid() == ruleId)
     requireData(minOf(it.transactions_queued, it.transactions_modified, it.transactions_processed, it.pending_jobs_count) >= 0)
-    RuleRun(it.id.uuid(), it.rule_id.uuid(), it.rule_name, it.execution_type, it.status, it.transactions_queued,
-        it.transactions_processed, it.transactions_modified, it.pending_jobs_count, it.executed_at.instant())
+    RuleRun(it.id.uuid(), it.rule_id.uuid(), it.rule_name?.trim()?.ifEmpty { null }, it.execution_type, it.status, it.transactions_queued,
+        it.transactions_processed, it.transactions_modified, it.pending_jobs_count, it.executed_at.instant(), it.error_message?.trim()?.ifEmpty { null })
 }
 
 @Serializable internal class Meta(val current_page: Int, val per_page: Int, val total_count: Int, val total_pages: Int) {
@@ -67,4 +68,5 @@ suspend fun SureClient.runs(ruleId: String? = null): List<RuleRun> = pages<RunDT
     val id: String, val rule_id: String, val rule_name: String? = null, val execution_type: String,
     val status: String, val transactions_queued: Int, val transactions_processed: Int, val transactions_modified: Int,
     val pending_jobs_count: Int, val executed_at: String,
+    val error_message: String? = null,
 )

@@ -39,6 +39,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var portfolio: PortfolioFixture? = null
     @Volatile var accountHistory: AccountHistoryFixture? = null
     @Volatile var files: FileFixture? = null
+    @Volatile var readOnly: ReadOnlyFixture? = null
     @Volatile var importReply: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     @Volatile var monthlyBills = false
     @Volatile var paymentsUnavailable = false
@@ -99,6 +100,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
         requests.add("${spec.method} $path")
         if (offline) throw Failure(Problem.Offline)
         portfolio?.respond(path, spec)?.let { return it }
+        readOnly?.respond(path, spec)?.let { return it }
         accountHistory?.respond(path, spec)?.let { return it }
         if (path == "imports" && spec.method == Method.POST) importReply?.await()
         files?.respond(path, spec)?.let { return it }

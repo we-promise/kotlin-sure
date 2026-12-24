@@ -886,6 +886,57 @@ class SureUiTest {
         assertEquals(3, server.requests.count { it.startsWith("PATCH recurring_transactions/") })
     }
 
+    @Test fun ruleRunsShowTheEffectAndResolveMerchantNamesFromTheirOwnServer() {
+        server.readOnly = ReadOnlyFixture()
+        demo()
+        tap("More")
+        tap("Rules")
+        awaitProse("If the name contains “Market”, set the merchant to Corner Market.")
+        awaitProse("Changed 2 of 10 transactions")
+        capture("rules")
+        tap("If the name contains “Market”, set the merchant to Corner Market.")
+        await("Runs")
+        capture("rule-detail")
+        await("Effective")
+        awaitProse("Changed 2 of 10 transactions")
+        tap("Changed 2 of 10 transactions")
+        await("Run on schedule")
+        await("Modified")
+        assertTrue(server.requests.filter { "rule" in it }.all { it.startsWith("GET ") })
+    }
+
+    @Test fun transferGroupsKeepSignedSidesAndShowTheOutgoingMagnitudeForRejectedPairs() {
+        server.readOnly = ReadOnlyFixture()
+        demo()
+        tap("More")
+        tap("Transfers")
+        await("Waiting for review")
+        await("Marked as not a transfer")
+        await("Checking to Travel card")
+        await("Checking to Store card")
+        await("$21.00")
+        capture("transfers")
+        tap("Checking to Other checking")
+        await("Not a transfer")
+        await("-$21.00")
+        await("€19.00")
+        assertTrue(server.requests.filter { "transfers" in it }.all { it.startsWith("GET ") })
+    }
+
+    @Test fun syncHistoryGroupsJobsAndDistinguishesTotalCountFromPageSize() {
+        server.readOnly = ReadOnlyFixture()
+        demo()
+        tap("More")
+        tap("Sync status")
+        await("Sure has kept 5 syncs. Only the latest page is shown.")
+        await("Older account update")
+        ui.onNodeWithText("Nested job").assertDoesNotExist()
+        tap("Family update")
+        await("Child syncs")
+        await("Finished")
+        assertTrue(server.requests.filter { "syncs" in it }.all { it.startsWith("GET ") })
+    }
+
     @Test fun moreSectionsDistinguishEmptyReadsFromErrors() {
         demo()
         val pages = listOf(
