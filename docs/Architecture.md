@@ -45,6 +45,8 @@ Amounts use `BigDecimal` or integer minor units with the pinned Sure currency re
 
 Home’s income summary starts on the previous month on days 1–3, then defaults to the current month for new sessions. Its stepper can reach earlier history. Spending always starts on the current month, with the preceding eleven months available. On a change of month, an open summary keeps its selected month. Spending follows the current month unless the person chose a historical month still in the picker.
 
+Investments groups holdings by account on the latest reported day. Holdings, trades and security facts are live-only. An edit or deletion changes the visible list only after Sure confirms it. A failed list refresh retains the confirmed change and uses the shared sync indicator. New trades trigger a fresh read because the create response contains a transaction reference.
+
 Bills requests exact history only when there are active monthly schedules. A missing history leaves the bills visible without a payment verdict. The next successful check restores the summary. An edit reuses any completed history, including an empty one. Each payment can match once, with the closest eligible date first and the lowest ID breaking ties. Outgoing totals use the actual payment when matched and the scheduled amount otherwise. Currencies stay separate and income has its own section. Changing a bill’s day updates its suggested next date, clamped to the length of the month.
 
 The Plan budget and its category spending form one validated download. The separate whole-month figures come from a live read keyed to that budget and currency. A failed supplemental read omits that card without hiding the categories. A previous card for the same budget may remain in memory during a network outage.

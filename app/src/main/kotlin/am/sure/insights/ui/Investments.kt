@@ -20,13 +20,24 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun InvestmentsPage(model: SureModel, client: SureClient, account: Account? = null) {
     var create by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<Trade?>(null) }
+    var selected by remember { mutableStateOf<String?>(null) }
     var held by remember(client, model.refreshId) { mutableStateOf(emptySet<String>()) }
     val eligible = model.accounts.value.orEmpty().filter {
         AccountGroup.of(it) == AccountGroup.Investments || it.id in held
     }.filter { account == null || it.id == account.id }.sortedBy { it.name }
     val today = model.today
     val service = client.investments
+    val trades = remember(client, account, today) { Resource<List<Trade>>() }
+    DisposableEffect(trades) {
+        model.visibleDetails.add(trades)
+        onDispose { model.visibleDetails.remove(trades) }
+    }
+    LaunchedEffect(trades, model.refreshId) {
+        trades.fetch {
+            val entries = service.trades(today, account?.id)
+            am.sure.core.session.Read(entries, model.clock.instant())
+        }
+    }
     Column {
         if (account != null) Header(account.name, model::pop) {
             Action("New trade", Icons.Default.Add, eligible.isNotEmpty()) { create = true }
@@ -59,9 +70,9 @@ fun InvestmentsPage(model: SureModel, client: SureClient, account: Account? = nu
                 }
             }
             Heading("Trades · Last year")
-            Remote(client, account, model.refreshId, fetch = { service.trades(today, account?.id) }) { trades ->
-                Records(trades, "No trades in the last year.") { trade ->
-                    PriceRow(trade.name, "${trade.date.shortDate()} · ${trade.account.name}", trade.amount) { selected = trade }
+            trades.Show(model::refresh) { rows ->
+                Records(rows, "No trades in the last year.") { trade ->
+                    PriceRow(trade.name, "${trade.date.shortDate()} · ${trade.account.name}", trade.amount) { selected = trade.id }
                 }
             }
         }
@@ -70,9 +81,14 @@ fun InvestmentsPage(model: SureModel, client: SureClient, account: Account? = nu
         create = false
         model.refresh()
     }
-    selected?.let { trade ->
-        TradeDetails(model, service, trade, { selected = null }) {
-            selected = it
+    trades.value?.firstOrNull { it.id == selected }?.let { trade ->
+        TradeDetails(model, service, trade, { selected = null }) { saved ->
+            // Publish only the confirmed update. Keep it visible if the subsequent list read fails.
+            selected = saved?.id
+            trades.modify { rows ->
+                rows.mapNotNull { if (it.id == trade.id) saved else it }
+                    .sortedWith(compareByDescending<Trade> { it.date }.thenByDescending { it.id })
+            }
             model.refresh()
         }
     }
@@ -135,7 +151,7 @@ private fun TradeDetails(model: SureModel, service: Investments, trade: Trade, c
             Text(trade.amount, Modifier.amountPrivacy(), style = MaterialTheme.typography.headlineMedium)
             Fact("Account", trade.account.name)
             trade.security?.let { Fact("Ticker", it.ticker) }
-            trade.activity?.let { Fact("Activity", it.prose()) }
+            Fact("Activity", trade.activity?.takeIf { it.isNotBlank() }?.prose() ?: trade.side.name)
             Fact("Shares", trade.quantity.toPlainString(), amount = true)
             Fact("Price", trade.price, amount = true)
             Fact("Date", trade.date.shortDate())

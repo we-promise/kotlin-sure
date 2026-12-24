@@ -100,6 +100,8 @@ class SureModel(
     val summary = Resource<CashFlow>()
     val comparison = Resource<CashFlow>()
     val accountHistories get() = histories.values.toList()
+    // Only visible live detail reads participate in the shared freshness indicator.
+    internal val visibleDetails = mutableStateListOf<Resource<*>>()
     val resources get() = listOf(accounts, balances, recent, activity, budget, insights, summary, comparison)
     private val histories = mutableStateMapOf<String, Resource<List<Transaction>>>()
     private val filters = mutableMapOf<String, ActivityFilter>()

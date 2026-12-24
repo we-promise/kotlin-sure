@@ -621,6 +621,59 @@ class SureUiTest {
         assertEquals(2, watchPackets.size)
     }
 
+    @Test fun investmentAccountHasScopedHoldingsAndTheSecurityPriceHistory() {
+        val portfolio = PortfolioFixture().also { server.portfolio = it }
+        demo()
+        tap("More")
+        tap("Investments")
+        await("Fund sale")
+        await("JPY 270,000")
+        ui.onNodeWithText("JPY 234,000").assertDoesNotExist()
+        tap("Open")
+        ui.waitUntil(5_000) { portfolio.accountFilters.size == 2 }
+        assertEquals(listOf("00000000-0000-4000-8000-000000000103"), portfolio.accountFilters.distinct())
+        tap("EXM")
+        await("Price · 90 days")
+        await("The latest price is provisional.")
+        await("JPY 110,500")
+        await("Example exchange")
+        capture("holding")
+    }
+
+    @Test fun tradesOnlyChangeOnSuccessAndTheConfirmedEditSurvivesAReadFailure() {
+        val portfolio = PortfolioFixture().also { server.portfolio = it }
+        demo()
+        tap("More")
+        tap("Investments")
+        tap("Fund sale")
+        await("JPY 120,000")
+        tap("Edit trade")
+        field("Notes", "Review complete")
+        portfolio.rejectChange = true
+        tap("Save trade")
+        await("Check the details and try again.")
+        assertEquals(1, server.requests.count { it == "GET trades" })
+        portfolio.rejectChange = false
+        portfolio.rejectRead = true
+        tap("Save trade")
+        awaitProse("Review complete")
+        await("Confirmed sale")
+        ui.waitUntil(5_000) { server.requests.count { it == "GET trades" } == 2 }
+        portfolio.rejectRead = false
+        tap("Delete trade")
+        await("Delete this trade?")
+        tap("Delete trade")
+        await("No trades in the last year.")
+        icon("New trade")
+        field("Ticker", "EXM")
+        tap("Sell")
+        field("Shares", "1.25")
+        field("Price per share", "120000")
+        tap("Save trade")
+        await("New fund sale")
+        assertEquals("EXM", portfolio.addedTicker)
+    }
+
     @Test fun billsUseActualPaymentsHandleIncomeSeparatelyAndOpenThePayment() {
         server.monthlyBills = true
         demo()

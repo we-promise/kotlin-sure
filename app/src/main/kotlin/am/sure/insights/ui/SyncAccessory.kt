@@ -51,7 +51,7 @@ internal fun syncReport(reads: List<Resource<*>>): SyncReport {
 
 @Composable
 fun SyncAccessory(model: SureModel) {
-    val states = model.resources + model.accountHistories
+    val states = model.resources + model.accountHistories + model.visibleDetails
     val report = syncReport(states)
     val status = report.status
     var previous by remember { mutableStateOf(status) }
