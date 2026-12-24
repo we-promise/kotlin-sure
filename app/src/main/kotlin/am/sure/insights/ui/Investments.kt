@@ -27,17 +27,7 @@ fun InvestmentsPage(model: SureModel, client: SureClient, account: Account? = nu
     }.filter { account == null || it.id == account.id }.sortedBy { it.name }
     val today = model.today
     val service = client.investments
-    val trades = remember(client, account, today) { Resource<List<Trade>>() }
-    DisposableEffect(trades) {
-        model.visibleDetails.add(trades)
-        onDispose { model.visibleDetails.remove(trades) }
-    }
-    LaunchedEffect(trades, model.refreshId) {
-        trades.fetch {
-            val entries = service.trades(today, account?.id)
-            am.sure.core.session.Read(entries, model.clock.instant())
-        }
-    }
+    val trades = model.liveDetail(client, account, today) { service.trades(today, account?.id) }
     Column {
         if (account != null) Header(account.name, model::pop) {
             Action("New trade", Icons.Default.Add, eligible.isNotEmpty()) { create = true }

@@ -80,6 +80,12 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
     var duration by remember { mutableIntStateOf(90) }
     var edit by remember { mutableStateOf<Valuation?>(null) }
     var editing by remember { mutableStateOf(false) }
+    val today = model.today
+    val days = duration
+    val balances = model.liveDetail(client, account, today, days) {
+        client.balances(account, today.minusDays(days - 1L), today)
+    }
+    val valuations = model.liveDetail(client, account) { client.valuations(account.id) }
     Column {
         Header("Balance history", model::pop) {
             Action("Record a value", Icons.Default.Add) { edit = null; editing = true }
@@ -94,10 +100,7 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
                         FilterChip(duration == days, { duration = days }, { Text(if (days == 365) "1 year" else "$days days") })
                     }
                 }
-                val today = model.today
-                Remote(client, account, model.refreshId, duration, fetch = {
-                    client.balances(account, today.minusDays(duration - 1L), today)
-                }) { points ->
+                balances.Show(model::refresh) { points ->
                     if (points.isEmpty()) Caption("No balances for these dates.")
                     else {
                         val series = points.map { row ->
@@ -112,7 +115,7 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
                 }
             }
             Heading("Recorded values")
-            Remote(client, account, model.refreshId, fetch = { client.valuations(account.id) }) { rows ->
+            valuations.Show(model::refresh) { rows ->
                 Records(rows, "No recorded values yet.") { item ->
                     PriceRow(item.date.shortDate(), item.notes ?: item.kind.prose(),
                         item.value?.let { Money(it, item.currency).show() } ?: item.display) {
@@ -123,11 +126,21 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
             }
         }
     }
-    if (editing) ValueEditor(model, client, account, edit) { editing = false }
+    if (editing) ValueEditor(model, client, account, edit, { editing = false }) { confirmed ->
+        valuations.modify { prior ->
+            (prior.filterNot { it.id == confirmed.id || it.id == edit?.id } + confirmed)
+                .sortedByDescending { it.date }
+        }
+        editing = false
+        model.refresh()
+    }
 }
 
 @Composable
-private fun ValueEditor(model: SureModel, client: SureClient, account: Account, saved: Valuation?, close: () -> Unit) {
+private fun ValueEditor(
+    model: SureModel, client: SureClient, account: Account, saved: Valuation?,
+    close: () -> Unit, confirm: (Valuation) -> Unit,
+) {
     val action = rememberAction()
     var amount by remember { mutableStateOf(saved?.value?.toPlainString().orEmpty()) }
     var date by remember { mutableStateOf(saved?.date ?: model.today) }
@@ -136,13 +149,17 @@ private fun ValueEditor(model: SureModel, client: SureClient, account: Account, 
         Fact("Account", account.name)
         if (saved != null && saved.value == null) Fact("Recorded value", saved.display, amount = true)
         Field("Value (${account.balance.currency})", amount, !action.busy, KeyboardType.Decimal) { amount = it }
+        // Many Android decimal keyboards have no minus key.
+        SwitchLine("Negative value", amount.trimStart().startsWith('-') || amount.trimStart().startsWith('−'), enabled = !action.busy) { negative ->
+            amount = (if (negative) "-" else "") + amount.trimStart().trimStart('-', '−')
+        }
         DateField("Date", date, !action.busy) { date = it }
         Field("Notes", notes, !action.busy, multiline = true) { notes = it }
         action.Feedback()
         MainButton("Save", !action.busy && amount.isNotBlank()) {
             action.submit({
                 client.saveValue(account, date, enteredDecimal(amount, signed = true), notes, saved?.id)
-            }) { close(); model.refresh() }
+            }, confirm)
         }
     }
 }

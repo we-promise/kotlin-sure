@@ -621,6 +621,43 @@ class SureUiTest {
         assertEquals(2, watchPackets.size)
     }
 
+    @Test fun accountHistoryChecksWindowsAndRecordsOverdraftsWithoutParsingServerText() {
+        val history = AccountHistoryFixture().also { server.accountHistory = it }
+        demo()
+        tap("More")
+        tap("Accounts")
+        tap("Everyday Checking")
+        tap("Balance history")
+        await("High")
+        await("USD 1,205.10")
+        tap("30 days")
+        ui.waitUntil(5_000) { history.starts.size == 2 }
+        await("Change")
+        assertEquals(listOf("2023-11-18", "2024-01-17"), history.starts.toList())
+        capture("account-history")
+        tap("Opening record")
+        await("Edit recorded value")
+        await("Save").assertIsNotEnabled()
+        field("Value (USD)", "31.45")
+        tap("Negative value")
+        field("Notes", "Confirmed overdraft")
+        history.failRead = true
+        tap("Save")
+        await("Confirmed overdraft")
+        ui.waitUntil(5_000) { server.requests.count { it == "GET valuations" } >= 2 }
+        assertEquals("-31.45".toBigDecimal(), history.lastAmount!!.toBigDecimal())
+        history.failRead = false
+        icon("Record a value")
+        field("Value (USD)", "0")
+        field("Notes", "Cleared amount")
+        tap("Save")
+        await("Cleared amount")
+        await("Confirmed overdraft")
+        assertEquals("0", history.lastAmount)
+        assertEquals(1, server.requests.count { it.startsWith("PATCH valuations/") })
+        assertEquals(1, server.requests.count { it == "POST valuations" })
+    }
+
     @Test fun investmentAccountHasScopedHoldingsAndTheSecurityPriceHistory() {
         val portfolio = PortfolioFixture().also { server.portfolio = it }
         demo()

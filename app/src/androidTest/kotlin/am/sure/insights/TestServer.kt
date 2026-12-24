@@ -36,6 +36,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var rejected = false
     @Volatile var rejectAcknowledgment = false
     @Volatile var portfolio: PortfolioFixture? = null
+    @Volatile var accountHistory: AccountHistoryFixture? = null
     @Volatile var monthlyBills = false
     @Volatile var paymentsUnavailable = false
     private val recurring = JSONArray().apply {
@@ -95,6 +96,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
         requests.add("${spec.method} $path")
         if (offline) throw Failure(Problem.Offline)
         portfolio?.respond(path, spec)?.let { return it }
+        accountHistory?.respond(path, spec)?.let { return it }
         val accounts = spec.url.queryParameter("account_id")
         return when {
             path == "auth/sso_providers" -> json("""{"providers":[]}""")

@@ -28,7 +28,7 @@ import java.time.format.FormatStyle
 fun String.prose(): String = replace('_', ' ').replaceFirstChar { it.titlecase() }
 
 fun enteredDecimal(text: String, signed: Boolean = false): BigDecimal {
-    val input = text.trim().replace(',', '.')
+    val input = text.trim().replace(',', '.').replace('−', '-')
     if (input.length !in 1..32 || !Regex("""-?[0-9]+([.][0-9]+)?""").matches(input)) throw Failure(Problem.InvalidInput)
     return input.toBigDecimal().also {
         if (!signed && it.signum() <= 0 || it.scale() > 24) throw Failure(Problem.InvalidInput)
