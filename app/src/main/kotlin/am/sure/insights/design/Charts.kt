@@ -3,6 +3,7 @@ package am.sure.insights.design
 import am.sure.core.domain.Money
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -17,37 +18,28 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.math.BigDecimal
-import java.math.MathContext
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
-
-private fun share(value: BigDecimal, total: BigDecimal): Float =
-    if (total.signum() == 0) 0f else value.divide(total, MathContext.DECIMAL32).toFloat().coerceIn(0f, 1f)
-
-data class PlotPoint(val date: LocalDate, val value: Money)
 
 @Composable
 fun TrendPlot(points: List<PlotPoint>, baseline: List<PlotPoint> = emptyList(), days: Int = points.size) {
     if (points.isEmpty()) return
-    val all = points + baseline
-    val low = minOf(BigDecimal.ZERO, all.minOf { it.value.amount })
-    val high = maxOf(BigDecimal.ZERO, all.maxOf { it.value.amount })
-    val range = high - low
-    val last = (days - 1).coerceAtLeast(1)
-    val date = DateTimeFormatter.ofPattern("MMM d", locale())
+    val scale = remember(points, baseline, days) { TrendScale(points, baseline, days) }
+    val last = scale.lastIndex
+    val region = locale()
+    val date = DateTimeFormatter.ofPattern("MMM d", region)
     val currency = points.first().value.currency
     var inspected by remember(points, baseline) { mutableStateOf<Int?>(null) }
     val index = inspected ?: points.lastIndex
     val visible = listOfNotNull(points.getOrNull(index), baseline.getOrNull(index))
-    val label = visible.joinToString(". ") { date.format(it.date) + " " + it.value.formatted(java.util.Locale.getDefault()) }
+    val label = visible.joinToString(". ") { date.format(it.date) + " " + it.value.formatted(region) }
     val line = Ink.line
     val track = Ink.comparison
     val positive = if (LocalDark.current) Ink.accent else Ink.positive
     Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Column(Modifier.fillMaxHeight().widthIn(max = 106.dp).amountPrivacy(), verticalArrangement = Arrangement.SpaceBetween) {
-            listOf(high, low + range.divide(2.toBigDecimal()), low).forEach {
+        val arrangement = if (scale.ticks.size == 1) Arrangement.Center else Arrangement.SpaceBetween
+        Column(Modifier.fillMaxHeight().widthIn(max = 106.dp).amountPrivacy(), verticalArrangement = arrangement) {
+            scale.ticks.forEach {
                 Text(Money(it, currency).show(), style = MaterialTheme.typography.bodySmall, color = Ink.muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -55,17 +47,24 @@ fun TrendPlot(points: List<PlotPoint>, baseline: List<PlotPoint> = emptyList(), 
         Canvas(Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp, horizontal = 4.dp)
             .semantics {
                 contentDescription = label
-                progressBarRangeInfo = ProgressBarRangeInfo(index.toFloat(), 0f..last.toFloat(), last - 1)
-                setProgress { inspected = it.roundToInt().coerceIn(0, last); true }
+                if (last > 0) {
+                    progressBarRangeInfo = ProgressBarRangeInfo(index.toFloat(), 0f..last.toFloat(), last - 1)
+                    setProgress { inspected = it.roundToInt().coerceIn(0, last); true }
+                }
             }
-            .pointerInput(last) {
+            .pointerInput(scale) {
                 detectTapGestures { offset ->
-                    val i = (offset.x / size.width * last).roundToInt().coerceIn(0, last)
+                    val i = scale.nearest(offset.x / size.width.coerceAtLeast(1))
                     inspected = if (inspected == i) null else i
                 }
+            }
+            .pointerInput(scale) {
+                detectHorizontalDragGestures { change, _ ->
+                    inspected = scale.nearest(change.position.x / size.width.coerceAtLeast(1))
+                }
             }) {
-            fun x(i: Int) = size.width * i / last
-            fun p(i: Int, n: Money) = Offset(x(i), size.height * (1 - share(n.amount - low, range)))
+            fun x(i: Int) = size.width * scale.x(i)
+            fun p(i: Int, n: Money) = Offset(x(i), size.height * scale.y(n.amount))
             repeat(5) {
                 val y = size.height * it / 4
                 drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
@@ -89,7 +88,7 @@ fun TrendPlot(points: List<PlotPoint>, baseline: List<PlotPoint> = emptyList(), 
     if (inspected != null) visible.forEach { Fact(date.format(it.date), it.value.show(), amount = true) }
     else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Caption(date.format(points.first().date))
-        Caption(date.format(if (baseline.isEmpty()) points.last().date else points.first().date.withDayOfMonth(days)))
+        if (last > 0) Caption(date.format(if (baseline.isEmpty()) points.last().date else points.first().date.withDayOfMonth(days)))
     }
 }
 
