@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.dp
 fun TransactionEditor(model: SureModel, api: SureClient, screen: Screen.Editor) {
     val existing = screen.transaction
     val accounts = model.accounts.value.orEmpty()
-    var accountId by remember { mutableStateOf(existing?.account?.id ?: screen.accountId ?: accounts.firstOrNull()?.id) }
+    var accountId by remember(screen, api) {
+        mutableStateOf(existing?.account?.id ?: screen.accountId ?: model.lastTransactionAccount ?: accounts.singleOrNull()?.id)
+    }
     val account = accounts.firstOrNull { it.id == accountId }
     val currency = existing?.money?.currency ?: account?.balance?.currency
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
@@ -76,6 +78,7 @@ fun TransactionEditor(model: SureModel, api: SureClient, screen: Screen.Editor) 
                         merchant?.id?.takeIf { it != existing?.merchant?.id }, ids.takeIf { it != prior })
                     if (existing == null) service.create(selectedAccount, draft) else service.edit(existing.id, draft)
                 }) {
+                    if (existing == null) model.rememberAccount(it.account.id)
                     model.changed(it.id, it)
                     model.pop()
                 }

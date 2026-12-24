@@ -6,22 +6,37 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import java.time.Clock
 import java.util.UUID
 
 /** Local transcripts have no server destination or automatic fallback. */
-class LocalChats(
+class LocalChats private constructor(
     private val storage: PrivateStorage,
     private val assistant: DeviceAssistant,
     private val clock: Clock,
-    private val id: () -> String = { UUID.randomUUID().toString() },
+    private val id: () -> String,
+    private val owner: Downloads?,
 ) {
-    private val lock = Mutex()
+    constructor(storage: PrivateStorage, assistant: DeviceAssistant, clock: Clock,
+                id: () -> String = { UUID.randomUUID().toString() }) : this(storage, assistant, clock, id, null)
+
+    fun forSession(client: SureClient) = LocalChats(storage, assistant, clock, id, client.auth.downloads)
+
+    @Serializable private class History(val connection: String?, val items: List<ThreadDetail>)
+    internal companion object { const val key = "localChats" }
+    private val lock = owner?.lock ?: Mutex()
     private var version = 0L
-    private val key = "localChats"
-    private fun load() = storage.read(key)?.let { decode<List<ThreadDetail>>(it.decodeToString()) }.orEmpty()
+    private fun load(): List<ThreadDetail> {
+        owner?.current()
+        val data = storage.read(key) ?: return emptyList()
+        val saved = decode<History>(data.decodeToString())
+        return if (saved.connection == owner?.sessionId) saved.items else emptyList()
+    }
     private fun save(items: List<ThreadDetail>) {
-        storage.replace(key, if (items.isEmpty()) null else wire.encodeToString(items).encodeToByteArray())
+        owner?.current()
+        val contents = History(owner?.sessionId, items)
+        storage.replace(key, if (items.isEmpty()) null else wire.encodeToString(contents).encodeToByteArray())
         version++
     }
 

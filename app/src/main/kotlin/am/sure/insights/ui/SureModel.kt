@@ -31,7 +31,7 @@ enum class SettingsPage { Server, Account, Appearance, Privacy, Developer }
 
 class SureModel(
     private val connection: Connection,
-    val localChats: LocalChats,
+    private val localChats: LocalChats,
     private val browser: BrowserAuth,
     private val storage: PrivateStorage,
     val clock: Clock,
@@ -58,6 +58,8 @@ class SureModel(
         private set
     private val stacks = mutableStateMapOf<Tab, List<Screen>>()
     val stack: List<Screen> get() = stacks[tab].orEmpty()
+    var lastTransactionAccount by mutableStateOf<String?>(null)
+        private set
     var privacy by mutableStateOf(false)
         private set
     var refreshId by mutableIntStateOf(0)
@@ -99,12 +101,19 @@ class SureModel(
     init { restore() }
 
     fun restore() = attempt {
-        val current = io {
-            val restored = connection.restore()
-            restored to (storage.read("hideAmounts")?.firstOrNull() == 1.toByte())
+        val current = io { connection.restore() }
+        privacy = io { storage.read("hideAmounts")?.firstOrNull() == 1.toByte() }
+        if (current != null) {
+            val saved = io { current.preferences.current() }
+            install(current, saved)
+        } else {
+            val path = io { storage.read("setupPath")?.firstOrNull()?.toInt() }
+            step = when (path) {
+                2 -> if (selfHosted) Step.Address else Step.Choice
+                1 -> Step.Choice
+                else -> Step.Welcome
+            }
         }
-        privacy = current.second
-        current.first?.let { install(it, restored = true) } ?: run { step = Step.Welcome }
     }
 
     private suspend fun <T> io(action: suspend () -> T) = withContext(Dispatchers.IO) { action() }
@@ -128,7 +137,8 @@ class SureModel(
     fun clearProblem() { problem = null }
 
     fun go(target: Step) {
-        setupJob?.cancel()
+        val leaving = setupJob?.takeIf { it.isActive }
+        leaving?.cancel()
         busy = false
         problem = null
         if (target !in listOf(Step.Login, Step.Code)) {
@@ -141,6 +151,23 @@ class SureModel(
             server = null
         }
         step = target
+        when {
+            target == Step.Connected -> finishedSetup()
+            client == null && target in listOf(Step.Welcome, Step.Choice, Step.Address) -> {
+                // Never persist unfinished sign-in fields, MFA codes, or a provider link.
+                val path = when (target) {
+                    Step.Choice -> byteArrayOf(1)
+                    Step.Address -> byteArrayOf(2)
+                    else -> null
+                }
+                savePreference { storage.replace("setupPath", path) }
+            }
+        }
+        if (leaving != null) viewModelScope.launch {
+            leaving.join()
+            // A verified connection can finish committing just as Back is tapped.
+            if (!busy && step == target && connection.currentId != client?.connectionId) restore()
+        }
     }
 
     fun backSetup() = go(when (step) {
@@ -202,6 +229,7 @@ class SureModel(
         acknowledging.clear()
         acknowledgmentErrors.clear()
         importTotal = null
+        lastTransactionAccount = null
         filters.clear()
         resources.forEach { it.clear() }
         month = YearMonth.now(clock)
@@ -212,11 +240,12 @@ class SureModel(
         chat = null
     }
 
-    private fun install(value: SureClient, restored: Boolean = false) {
+    private fun install(value: SureClient, saved: SessionPreferences.Values? = null) {
         resetFinancialState()
         client = value
-        chat = ChatState(value.chats, localChats, clock, viewModelScope)
-        step = if (restored) Step.Connected else Step.Import
+        chat = ChatState(value.chats, localChats.forSession(value), clock, viewModelScope)
+        lastTransactionAccount = saved?.transactionAccount
+        step = if (saved?.opened == true) Step.Connected else Step.Import
         email = ""
         password = ""
         server = null
@@ -258,6 +287,7 @@ class SureModel(
             }
             if (step == Step.Import && client === api) {
                 step = if (api.server.isDemo && !importFailed) Step.Connected else Step.Ready
+                if (step == Step.Connected) finishedSetup()
             }
         }
     }
@@ -345,14 +375,34 @@ class SureModel(
     fun pop() { stacks[tab] = stack.dropLast(1) }
     fun select(section: Section) { stacks[Tab.More] = listOf(Screen.More(section)) }
 
+    private fun finishedSetup() {
+        val current = client ?: return
+        savePreference {
+            current.preferences.finishSetup()
+            storage.replace("setupPath", null)
+        }
+    }
+
+    fun rememberAccount(account: String) {
+        val current = client ?: return
+        lastTransactionAccount = account
+        savePreference { current.preferences.rememberTransactionAccount(account) }
+    }
+
     fun hideAmounts(enabled: Boolean) {
         privacy = enabled
+        savePreference { storage.replace("hideAmounts", byteArrayOf(if (enabled) 1 else 0)) }
+    }
+
+    private fun savePreference(write: suspend () -> Unit) {
         val previous = preferenceJob
         preferenceJob = viewModelScope.launch {
             previous?.join()
             try {
-                io { storage.replace("hideAmounts", byteArrayOf(if (enabled) 1 else 0)) }
-            } catch (error: Failure) { problem = error.problem }
+                io(write)
+            } catch (error: Failure) {
+                if (error.problem != Problem.StaleSession) problem = error.problem
+            }
         }
     }
 
@@ -370,7 +420,7 @@ class SureModel(
         step = Step.Launch
         withContext(NonCancellable + Dispatchers.IO) {
             try { connection.logout() } finally {
-                try { localChats.clear() } finally { storage.replace("hideAmounts", null) }
+                try { storage.replace("setupPath", null) } finally { storage.replace("hideAmounts", null) }
             }
         }
         step = Step.Welcome

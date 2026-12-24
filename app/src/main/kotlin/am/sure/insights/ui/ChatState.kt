@@ -38,6 +38,7 @@ class ChatState(
 
     val busy get() = sending || opening
     fun close() = scope.cancel()
+    suspend fun localHistory() = local.list()
 
     fun choose(value: Destination) {
         if (busy || detail != null) return

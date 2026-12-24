@@ -96,6 +96,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
                     json(row.put("name", savedName).toString())
                 }
             }
+            path.startsWith("merchants/") && path.endsWith("/logo") -> json("{}", 404)
             path == "categories" -> empty("categories")
             path == "tags" || path == "merchants" -> json("[]")
             path == "provider_connections" -> json(fixture("provider-connections-success"))

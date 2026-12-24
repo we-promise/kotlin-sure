@@ -145,7 +145,7 @@ private fun HistoryPane(model: SureModel, client: SureClient, state: ChatState) 
         action.Feedback()
         if (!wide) state.problem?.let { Notice(it) }
         Remote(client, state.revision, refresh, model.refreshId, fetch = {
-            val local = model.localChats.list()
+            val local = state.localHistory()
             try {
                 val remote = client.chats.list()
                 ConversationList((local + remote.value).sortedByDescending { it.updated }, remote.fallback)

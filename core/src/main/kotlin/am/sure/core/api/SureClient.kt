@@ -12,6 +12,7 @@ class SureClient internal constructor(internal val auth: Authorized, verified: L
     val connectionId get() = auth.downloads.sessionId
     val usesApiKey get() = auth.usesApiKey
     private val initial = AtomicReference(verified)
+    val preferences = am.sure.core.session.SessionPreferences(auth.downloads)
     val transactions = Transactions(auth)
     val chats = Chats(auth)
     val bills = Bills(auth)

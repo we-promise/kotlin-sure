@@ -40,7 +40,7 @@ class SureUiTest {
     }
     @Volatile private var entitled = true
 
-    private fun launch() {
+    private fun launch(expected: String = "Get started") {
         val connection = Connection(storage, BackendAccess { entitled }, "test", "test", clock, { UUID.randomUUID().toString() }, server)
         val assistant = DeviceAssistant { _, _, facts ->
             if ("Net worth" !in facts) throw Failure(Problem.Unavailable)
@@ -57,7 +57,7 @@ class SureUiTest {
             })[SureModel::class.java]
         }
         ui.setContent { SureTheme { SureApp(model) } }
-        await("Get started")
+        await(expected)
     }
 
     private fun await(label: String): SemanticsNodeInteraction {
@@ -201,6 +201,56 @@ class SureUiTest {
         ui.waitUntil(5_000) { !model.busy }
         assertTrue(storage.map.keys.all { it == "installation" })
         assertNull(model.client)
+    }
+
+    @Test fun setupResumesWithoutStoringTypedCredentials() {
+        storage.replace("setupPath", byteArrayOf(2))
+        launch("Server address")
+        field("Server address", "sure.example:8443/family")
+        tap("Connect")
+        field("Email", "household@example.invalid")
+        field("Password", "unsubmitted")
+        ui.runOnIdle { assertEquals(setOf("setupPath"), storage.map.keys) }
+        icon("Back")
+        await("Server address")
+        ui.runOnIdle { assertTrue(model.password.isEmpty() && model.email.isEmpty()) }
+        icon("Back")
+        tap("My Sure server")
+        ui.waitUntil(3_000) { storage.map["setupPath"]?.firstOrNull() == 2.toByte() }
+    }
+
+    @Test fun committedSignInResumesImportUntilOpened() {
+        val connection = Connection(storage, BackendAccess { true }, "test", "test", clock,
+            { UUID.randomUUID().toString() }, server)
+        kotlinx.coroutines.runBlocking { connection.apiKey(Server.parse("sure.example"), "test-session") }
+        launch("Open Sure")
+        assertEquals(3, model.importTotal)
+        tap("Open Sure")
+        ui.waitUntil(5_000) { storage.map.containsKey("sessionPreferences") }
+        await("Net worth")
+        val restored = kotlinx.coroutines.runBlocking { connection.restore()!!.preferences.current() }
+        assertTrue(restored.opened)
+        assertFalse(server.requests.any { it.contains("auth/login") })
+        tap("Activity")
+        await("Neighborhood Market").assertIsDisplayed()
+        ui.waitUntil(5_000) { server.requests.any { it.endsWith("/logo") } }
+    }
+
+    @Test fun keystoreReopensPrivateValuesAndCanEraseThem() {
+        val context = instrumentation.targetContext
+        val vault = AndroidVault(context)
+        val key = "instrumentation-${UUID.randomUUID()}"
+        try {
+            assertNull(vault.read(key))
+            val bytes = ByteArray(4096) { (it % 127).toByte() }
+            vault.replace(key, bytes)
+            assertArrayEquals(bytes, AndroidVault(context).read(key))
+            vault.replace(key, byteArrayOf(1, 3, 5))
+            assertArrayEquals(byteArrayOf(1, 3, 5), vault.read(key))
+        } finally {
+            vault.replace(key, null)
+        }
+        assertNull(vault.read(key))
     }
 
     @Test fun releasePolicyStopsBeforeCredentials() {

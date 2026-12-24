@@ -48,6 +48,7 @@ class Connection(
     internal val transport = Transport(access, exchange)
     private val commitLock = Mutex()
     @Volatile private var active: Credentials? = null
+    val currentId: String? get() = active?.connectionId
     private var attempt = 0L
 
     internal val device by lazy {
@@ -121,8 +122,8 @@ class Connection(
             // Commit first so failed storage never erases a working session’s offline data.
             device.device_id
             persist(candidate)
-            try { storage.clearDownloads() } catch (_: Failure) {
-                // New session IDs cannot read a previous identity’s cache. Logout retries cleanup.
+            try { clearPrevious() } catch (_: Failure) {
+                // Each file also checks the owner. Logout retries cleanup.
             }
             client(server, candidate, accounts)
         }
@@ -140,12 +141,18 @@ class Connection(
         return SureClient(Authorized(server, transport, downloads, credentials, ::persist, device.device_id), verified)
     }
 
+    private fun clearPrevious() {
+        try { storage.replace(LocalChats.key, null) } finally {
+            try { storage.replace(SessionPreferences.key, null) } finally { storage.clearDownloads() }
+        }
+    }
+
     suspend fun logout() {
         val previous = commitLock.withLock {
             attempt++
             val old = active
             active = null
-            try { storage.replace("session", null) } finally { storage.clearDownloads() }
+            try { storage.replace("session", null) } finally { clearPrevious() }
             old
         }
         if (previous?.clientId != null) {
