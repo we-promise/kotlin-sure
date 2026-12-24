@@ -50,6 +50,17 @@ internal class Authorized(
     val usesApiKey: Boolean = credentials().key
     private var expired: Credentials? = null
 
+    /** Decorative images must not initiate a credential refresh or follow a redirect. */
+    suspend fun artwork(url: okhttp3.HttpUrl): Answer {
+        if (!server.owns(url)) throw Failure(Problem.Gateway)
+        downloads.current()
+        val response = transport.binary(
+            CallSpec(url, authorization = credentials().header(), accept = "image/*", limit = 5L * 1024 * 1024)
+        )
+        downloads.current()
+        return response
+    }
+
     suspend fun binary(url: okhttp3.HttpUrl, accept: String = "application/json",
                        limit: Long = 16L * 1024 * 1024): Answer {
         if (!server.owns(url)) throw Failure(Problem.Gateway)

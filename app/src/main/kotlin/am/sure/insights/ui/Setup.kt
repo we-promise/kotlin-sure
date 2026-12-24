@@ -141,6 +141,7 @@ private fun ColumnScope.Credentials(model: SureModel) {
             model.password = it
         }
     }
+    if (joining) Caption("Use at least eight characters with upper and lower case, a number and a symbol.")
     if (joining || model.link?.allowCreation == true) {
         Field("First name", first, !model.busy) { first = it }
         Field("Last name", last, !model.busy) { last = it }

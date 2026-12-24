@@ -106,18 +106,21 @@ class ConnectionBoundaryTest {
         assertEquals(4, fake.calls.size)
     }
 
-    @Test fun oneRotationCoversImagesAndSubsequentApiCalls() = runTest {
+    @Test fun onlyApiCallsCanRotateAndLaterArtworkUsesCurrentAuthorization() = runTest {
         val fake = Fake()
         fake.reply(response("""{"access_token":"a","refresh_token":"r"}"""))
         fake.give("accounts-empty")
         val api = fake.connection.password(server, "test@example.invalid", "sample")
+        val logo = Label(id(401), "Sample", logo = "https://sure.example/api/v1/merchants/${id(401)}/logo")
+        fake.reply(response(status = 401))
+        assertNull(api.transactions.logo(logo))
+        assertTrue(fake.calls.none { it.url.encodedPath.endsWith("/refresh") })
         fake.reply(response(status = 401))
         fake.reply(response("""{"access_token":"b","refresh_token":"s"}"""))
-        fake.reply(Answer(200, byteArrayOf(42), "image/png"))
-        val logo = Label(id(401), "Sample", logo = "https://sure.example/api/v1/merchants/${id(401)}/logo")
-        assertContentEquals(byteArrayOf(42), api.transactions.logo(logo))
         fake.give("provider-connections-empty")
         api.banks()
+        fake.reply(Answer(200, byteArrayOf(42), "image/png"))
+        assertContentEquals(byteArrayOf(42), api.transactions.logo(logo))
         assertTrue(fake.calls.takeLast(2).all { it.authorization?.second == "Bearer b" })
         assertEquals(1, fake.calls.count { it.url.encodedPath.endsWith("/refresh") })
     }

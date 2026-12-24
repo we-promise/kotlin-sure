@@ -89,7 +89,16 @@ class Connection(
     suspend fun signUp(
         server: Server, email: String, password: String, first: String?, last: String?, invite: String?,
     ): SureClient {
-        val body = Signup(NewUser(email.trim(), password, first, last), device, invite)
+        val address = email.trim()
+        val parts = address.split('@')
+        if (parts.size != 2 || parts.first().isBlank() || '.' !in parts.last() || address.any(Char::isWhitespace))
+            throw Failure(Problem.InvalidEmail)
+        if (password.codePointCount(0, password.length) < 8) throw Failure(Problem.PasswordLength)
+        if (!password.any(Char::isLowerCase) || !password.any(Char::isUpperCase)) throw Failure(Problem.PasswordCase)
+        if (!password.any(Char::isDigit)) throw Failure(Problem.PasswordNumber)
+        if (!password.any { !it.isLetterOrDigit() && !it.isWhitespace() }) throw Failure(Problem.PasswordSymbol)
+        fun String?.optional() = this?.trim()?.ifBlank { null }
+        val body = Signup(NewUser(address, password, first.optional(), last.optional()), device, invite.optional())
         return mobile(server, "signup", wire.encodeToString(body))
     }
 
