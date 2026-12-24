@@ -16,7 +16,10 @@ class SessionTest {
         assertEquals("https://example.org:8443/household", value.address)
         assertEquals("/household/api/v1/accounts", value.url("api/v1/accounts").encodedPath)
         assertNotEquals(Server.parse("example.org/é"), Server.parse("example.org/e\u0301"))
-        for (invalid in listOf("http://host", "https://a@host", "https://host/p?q", "h/#", "h/a%2Fb",
+        assertEquals("https://example.org:8443/tenant%20A/a.b/%E2%82%AC",
+            Server.parse("example.org:8443/tenant%20A/a.b/%E2%82%AC/").address)
+        for (invalid in listOf("host/./", "host/..", "host/a/../b", "host/a/%2E./b",
+            "host/a/.%2e/b", "host/%2e%2E/b", "host/%2e", "host/%ff", "http://host", "https://a@host", "https://host/p?q", "h/#", "h/a%2Fb",
             "https://@host", "https://", "h/path%0a", "bad name", "host:65536", " ")) {
             fails(Problem.Address) { Server.parse(invalid) }
         }

@@ -34,10 +34,17 @@ class Server private constructor(internal val base: HttpUrl) {
             if (authority.isBlank() || authority.endsWith(':') || '@' in authority || '%' in authority ||
                 raw.any { it.isWhitespace() || it.isISOControl() || it == '\\' } ||
                 Regex("%(?![0-9a-fA-F]{2})").containsMatchIn(value)) throw Failure(Problem.Address)
+            // OkHttp resolves dot segments while parsing. Reject them before a typed base path
+            // could silently change into a different deployment on the same host.
+            val pathText = value.substringAfter("://").substringAfter('/', "")
+            if (pathText.splitToSequence('/').any {
+                    val segment = it.replace("%2e", ".", ignoreCase = true)
+                    segment == "." || segment == ".."
+                }) throw Failure(Problem.Address)
             val url = value.toHttpUrlOrNull() ?: throw Failure(Problem.Address)
             if (!url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty() ||
                 url.query != null || url.fragment != null || url.pathSegments.any { part ->
-                    part.contains('/') || part.contains('\\') || part.any(Char::isISOControl)
+                    part.contains('/') || part.contains('\\') || part.contains('\uFFFD') || part.any(Char::isISOControl)
                 }) throw Failure(Problem.Address)
             val path = url.encodedPath.trimEnd('/') + "/"
             return Server(url.newBuilder().encodedPath(path).build())
