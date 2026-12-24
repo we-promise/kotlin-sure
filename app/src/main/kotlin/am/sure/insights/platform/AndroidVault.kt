@@ -99,12 +99,17 @@ class AndroidVault(context: Context) : PrivateStorage {
     }
 
     @Synchronized
-    override fun clearDownloads(groups: Set<String>) = stored {
+    override fun clearDownloads(groups: Set<String>, keeping: Set<String>) = stored {
+        val protected = keeping.mapTo(mutableSetOf(), ::file)
         if (groups.isEmpty()) check(!downloads.exists() || downloads.deleteRecursively())
         else groups.forEach { group ->
             require(group.matches(Regex("[a-z_]+")))
             val folder = File(downloads, group)
-            check(!folder.exists() || folder.deleteRecursively())
+            if (protected.isEmpty()) check(!folder.exists() || folder.deleteRecursively())
+            else if (folder.exists()) {
+                val files = checkNotNull(folder.listFiles())
+                files.filterNot { it in protected }.forEach { check(it.deleteRecursively()) }
+            }
         }
     }
 }

@@ -15,7 +15,7 @@ Screens below are from Android emulators using fictional records.
 | --- | --- | --- |
 | Setup | Lake artwork, demo, server check, login, MFA, API keys, sign-up, browser passkey and SSO, linking, import totals and resume | Confirm real providers and loopback callbacks on devices. Android has no Apple permission or sales steps. |
 | Home | Server net worth, assets and debts, independent spending and summary months, chart exploration, recent activity and insight acknowledgment | Gesture and rendering details follow Compose. |
-| Activity | 31-day search and filters, account and recent scopes, detail, create, edit, delete, long-press category changes, new categories, tag and merchant selection | Older downloads carry their actual date coverage. |
+| Activity | 31-day search and filters, account and recent scopes, detail, create, edit, delete, long-press category changes, new categories, tag and merchant selection | Older downloads keep their actual coverage and fetch time after a confirmed edit. Tag changes also update open details. |
 | Plan | Current budget, amounts left, category details and progress | Read-only as required by the pinned contract. |
 | Chat | Server conversations and separate on-device history, grouped list, rename, delete, ten-minute resume, bounded reply polling | Local generation requires a supported device with the model available. Emulator tests inject an assistant. |
 | Accounts | Grouped balances, bank status by linked IDs, 31-day account activity, balance history and recorded values | No account creation or editing outside the recorded values API. |

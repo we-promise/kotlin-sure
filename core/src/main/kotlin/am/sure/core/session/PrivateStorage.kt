@@ -5,6 +5,8 @@ import am.sure.core.api.Problem
 import am.sure.core.api.decode
 import am.sure.core.api.wire
 import am.sure.core.domain.History
+import am.sure.core.domain.Transaction
+import am.sure.core.domain.TransactionChange
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -17,7 +19,7 @@ import java.time.Instant
 interface PrivateStorage {
     fun read(key: String): ByteArray?
     fun replace(key: String, bytes: ByteArray?)
-    fun clearDownloads(groups: Set<String> = emptySet())
+    fun clearDownloads(groups: Set<String> = emptySet(), keeping: Set<String> = emptySet())
 }
 
 data class Read<T>(
@@ -57,6 +59,48 @@ internal class Downloads(
         } catch (error: Failure) {
             if (error.problem != Problem.Storage) throw error
             if (groups.isEmpty()) unavailable.add("*") else unavailable.addAll(groups)
+        }
+    }
+
+    // Only the most recent complete 7/31-day download per scope can be edited in place.
+    // Arbitrary filtered reads and previous windows are invalidated on a financial change.
+    private val windows = linkedMapOf<String, Pair<String, History>>()
+
+    suspend fun registerWindow(marker: String, key: String, coverage: History) = lock.withLock {
+        current()
+        windows.remove(marker)
+        windows[marker] = key to coverage
+        if (windows.size > 256) windows.remove(windows.keys.first())
+    }
+
+    suspend fun changed(change: TransactionChange) = lock.withLock {
+        current()
+        advance("transactions")
+        val keep = mutableSetOf<String>()
+        for ((marker, window) in windows) {
+            val (key, coverage) = window
+            if (blocked(key)) continue
+            val file = "cache/$sessionId/$key"
+            try {
+                val data = storage.read(file) ?: continue
+                val prior = decode<Download<List<Transaction>>>(data.decodeToString())
+                if (prior.revision != 1) continue
+                val revised = change.apply(prior.value, coverage)
+                if (revised != prior.value) {
+                    val update = Download(1, prior.time, revised)
+                    storage.replace(file, wire.encodeToString(update).encodeToByteArray())
+                }
+                keep.add(file)
+                keep.add("cache/$sessionId/$marker")
+            } catch (_: Failure) {
+                // A broken or unwritable window is excluded from the retained files below.
+            }
+        }
+        try {
+            storage.clearDownloads(setOf("transactions"), keeping = keep)
+            unavailable.remove("transactions")
+        } catch (_: Failure) {
+            unavailable.add("transactions")
         }
     }
 

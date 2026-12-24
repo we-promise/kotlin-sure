@@ -14,8 +14,8 @@ internal class TestStorage : PrivateStorage {
     override fun replace(key: String, bytes: ByteArray?) {
         if (bytes == null) map.remove(key) else map[key] = bytes
     }
-    override fun clearDownloads(groups: Set<String>) {
-        map.keys.filter { it.startsWith("cache/") && (groups.isEmpty() || it.split('/')[2] in groups) }.forEach(map::remove)
+    override fun clearDownloads(groups: Set<String>, keeping: Set<String>) {
+        map.keys.filter { it !in keeping && it.startsWith("cache/") && (groups.isEmpty() || it.split('/')[2] in groups) }.forEach(map::remove)
     }
 }
 
@@ -27,6 +27,7 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var mfa = false
     @Volatile var sent = false
     @Volatile var savedName: String? = null
+    @Volatile var tagName: String? = null
     @Volatile var changedMerchant = false
     @Volatile var clearedTags = false
     private val merchant = """{"id":"00000000-0000-4000-8000-000000000409","name":"Corner Market"}"""
@@ -106,7 +107,19 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
             }
             path.startsWith("merchants/") && path.endsWith("/logo") -> json("{}", 404)
             path == "categories" -> empty("categories")
-            path == "tags" -> json("[]")
+            path.startsWith("tags/") && spec.method == Method.PATCH -> {
+                val name = JSONObject(spec.body!!).getJSONObject("tag").getString("name")
+                tagName = name
+                json(JSONObject().put("id", path.substringAfter('/')).put("name", name).toString())
+            }
+            path.startsWith("tags/") && spec.method == Method.DELETE -> {
+                tagName = null
+                json("", 204)
+            }
+            path == "tags" -> json(tagName?.let {
+                JSONArray().put(JSONObject().put("id", "00000000-0000-4000-8000-000000000501")
+                    .put("name", it)).toString()
+            } ?: "[]")
             path == "merchants" -> json("[$merchant]")
             path == "provider_connections" -> json(fixture("provider-connections-success"))
             path == "cash_flow" -> json(flow())

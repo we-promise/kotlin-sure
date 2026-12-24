@@ -179,11 +179,48 @@ class SureUiTest {
         assertEquals(2, server.requests.count { it.startsWith("PATCH transactions/") })
     }
 
+    @Test fun renamingAndDeletingTagsRevisesOpenDetailsWithoutFetchingListsAgain() {
+        server.tagName = "Essential"
+        demo()
+        tap("Activity")
+        tap("Neighborhood Market")
+        await("Essential")
+        val reads = server.requests.count { it == "GET transactions" }
+        tap("More")
+        tap("Tags")
+        tap("Essential")
+        tap("Rename")
+        field("Name", "Household")
+        tap("Save")
+        await("Household")
+        tap("Activity")
+        await("Household")
+        ui.runOnIdle {
+            assertEquals("Household", model.recent.value!!.first().tags.single().name)
+            assertEquals("Household", (model.stack.last() as Screen.Detail).transaction.tags.single().name)
+        }
+        tap("More")
+        tap("Household")
+        tap("Delete tag")
+        await("Delete Household?")
+        tap("Delete tag")
+        await("No tags yet.")
+        tap("Activity")
+        await("Tags")
+        ui.runOnIdle {
+            assertTrue((model.stack.last() as Screen.Detail).transaction.tags.isEmpty())
+            assertTrue(model.activity.value!!.first().tags.isEmpty())
+        }
+        assertEquals(reads, server.requests.count { it == "GET transactions" })
+    }
+
     @Test fun editsOnlyAfterConfirmation() {
         demo()
         tap("Activity")
         tap("Neighborhood Market")
         icon("Edit transaction")
+        val balances = server.requests.count { it == "GET balance_sheet" }
+        val history = server.requests.count { it == "GET transactions" }
         field("Name", "Local market")
         server.rejected = true
         await("Save").performScrollTo().performClick()
@@ -195,6 +232,8 @@ class SureUiTest {
         ui.waitUntil(5_000) { model.stack.lastOrNull() is Screen.Detail || server.requests.count { it.startsWith("PATCH") } == 2 }
         ui.waitUntil(5_000) { model.stack.lastOrNull() is Screen.Detail }
         await("Local market")
+        ui.waitUntil(5_000) { server.requests.count { it == "GET balance_sheet" } > balances }
+        assertEquals(history, server.requests.count { it == "GET transactions" })
         ui.runOnIdle {
             assertEquals("Local market", model.recent.value!!.first().name)
             assertEquals("Local market", model.activity.value!!.first().name)

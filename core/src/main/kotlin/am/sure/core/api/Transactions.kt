@@ -37,7 +37,7 @@ class Transactions internal constructor(private val auth: Authorized) {
         validInput(span in listOf(6L, 30L) && filter.accounts.size <= 1 &&
             filter == History(start, end, filter.accounts))
         val reference = "transactions/latest/$span/" + (filter.accounts.singleOrNull()?.uuid() ?: "all")
-        return try {
+        val result = try {
             history(filter, reference to end.toString())
         } catch (error: Failure) {
             if (!error.problem.permitsOfflineRead) throw error
@@ -47,6 +47,9 @@ class Transactions internal constructor(private val auth: Authorized) {
             val preview = auth.downloads.preview<List<Transaction>>(key(prior)) ?: throw error
             preview.copy(fallback = error.problem, coverage = prior)
         }
+        val coverage = result.coverage ?: filter
+        auth.downloads.registerWindow(reference, key(coverage), coverage)
+        return result
     }
 
     private fun key(filter: History) =
@@ -64,7 +67,7 @@ class Transactions internal constructor(private val auth: Authorized) {
                 requireData(filter.accounts.isEmpty() || it.account.id in filter.accounts)
                 requireData(filter.start == null || it.date >= filter.start)
                 requireData(filter.end == null || it.date <= filter.end)
-            }.sortedWith(compareByDescending<Transaction> { it.date }.thenBy { it.id })
+            }.sortedWith(TransactionChange.newestFirst)
         }.copy(coverage = filter)
     }
 
@@ -106,13 +109,13 @@ class Transactions internal constructor(private val auth: Authorized) {
             else auth.request("tags/${id.uuid()}", Method.PATCH, body = body)
         val tag = decode<LabelDTO>(response).record()
         requireData(id == null || id.uuid() == tag.id)
-        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
+        if (id != null) auth.downloads.changed(TransactionChange.Tag(tag.id, tag))
         return tag
     }
 
     suspend fun deleteTag(id: String) {
         auth.request("tags/${id.uuid()}", Method.DELETE, expected = setOf(200, 204))
-        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
+        auth.downloads.changed(TransactionChange.Tag(id.uuid(), null))
     }
 
     suspend fun create(accountId: String, draft: TransactionEdit) = save(null, draft.fields(accountId.uuid()))
@@ -128,7 +131,8 @@ class Transactions internal constructor(private val auth: Authorized) {
 
     suspend fun delete(id: String) {
         auth.request("transactions/${id.uuid()}", Method.DELETE, expected = setOf(200, 204))
-        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
+        auth.downloads.changed(TransactionChange.Deleted(id.uuid()))
+        auth.downloads.invalidate("budget", "month", "accounts", "balance_sheet")
     }
 
     private suspend fun save(id: String?, fields: Fields): Transaction {
@@ -137,7 +141,8 @@ class Transactions internal constructor(private val auth: Authorized) {
             else auth.request("transactions/$id", Method.PATCH, body = payload)
         val record = decode<TransactionDTO>(result).record()
         requireData((id == null || id == record.id) && (fields.account_id == null || fields.account_id == record.account.id))
-        auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
+        auth.downloads.changed(TransactionChange.Saved(record))
+        auth.downloads.invalidate("budget", "month", "accounts", "balance_sheet")
         return record
     }
 

@@ -313,7 +313,9 @@ class SureModel(
         refresh()
     }
 
-    fun refresh() {
+    fun refresh() = refreshFinance(reloadLists = true)
+
+    private fun refreshFinance(reloadLists: Boolean) {
         val api = client ?: return
         financeJob?.cancel()
         monthJob?.cancel()
@@ -324,14 +326,18 @@ class SureModel(
         if (importing) step = Step.Import
         financeJob = viewModelScope.launch {
             supervisorScope {
-                launch { api.transactions.forgetCategories() }
+                if (reloadLists) launch { api.transactions.forgetCategories() }
                 if (importing) launch {
                     importTotal = try { io { api.transactions.count() } } catch (_: Failure) { null }
                 }
                 launch { accounts.fetch { api.accounts() } }
                 launch { balances.fetch { api.balanceSheet() } }
-                launch { recent.fetch { api.transactions.window(History.recent(clock)) } }
-                launch { activity.fetch { api.transactions.window(History(day.minusDays(30), day)) } }
+                if (reloadLists || recent.data == null) launch {
+                    recent.fetch { api.transactions.window(History(day.minusDays(6), day)) }
+                }
+                if (reloadLists || activity.data == null) launch {
+                    activity.fetch { api.transactions.window(History(day.minusDays(30), day)) }
+                }
                 launch {
                     budget.fetch { api.budget() }
                     if (client === api) (budget.failure ?: budget.data?.fallback)?.let {
@@ -349,7 +355,9 @@ class SureModel(
                 }
                 if (comparisonMonth != month) launch { comparison.fetch { api.cashFlow(comparisonMonth) } }
                 histories.toMap().forEach { (id, resource) ->
-                    launch { resource.fetch { api.transactions.window(History.account(id, clock)) } }
+                    if (reloadLists || resource.data == null) launch {
+                        resource.fetch { api.transactions.window(History(day.minusDays(30), day, setOf(id))) }
+                    }
                 }
             }
             if (step == Step.Import && client === api) {
@@ -419,19 +427,25 @@ class SureModel(
     }
 
     fun changed(id: String, record: Transaction?) {
-        fun revise(list: Resource<List<Transaction>>, start: LocalDate, account: String? = null) {
-            list.modify { rows ->
-                val update = record?.takeIf { it.date in start..today && (account == null || it.account.id == account) }
-                (rows.filterNot { it.id == id } + listOfNotNull(update))
-                    .sortedWith(compareByDescending<Transaction> { it.date }.thenBy { it.id })
-            }
+        applyChange(if (record == null) TransactionChange.Deleted(id) else TransactionChange.Saved(record))
+        // Totals belong to Sure. Do not replace open lists or navigate away while refreshing them.
+        refreshFinance(reloadLists = false)
+    }
+
+    fun tagChanged(id: String, replacement: Label?) = applyChange(TransactionChange.Tag(id, replacement))
+
+    private fun applyChange(change: TransactionChange) {
+        (listOf(recent, activity) + accountHistories).forEach { list ->
+            list.data?.coverage?.let { range -> list.modify { change.apply(it, range) } }
         }
-        revise(recent, today.minusDays(6))
-        revise(activity, today.minusDays(30))
-        histories.forEach { (account, list) -> revise(list, today.minusDays(30), account) }
         stacks.toMap().forEach { (tab, pages) ->
-            stacks[tab] = pages.mapNotNull {
-                if (it is Screen.Detail && it.transaction.id == id) record?.let(Screen::Detail) else it
+            stacks[tab] = pages.mapNotNull { page ->
+                when (page) {
+                    is Screen.Detail -> change.detail(page.transaction)?.let(Screen::Detail)
+                    is Screen.Editor -> if (page.transaction == null) page
+                        else change.detail(page.transaction)?.let { page.copy(transaction = it) }
+                    else -> page
+                }
             }
         }
     }

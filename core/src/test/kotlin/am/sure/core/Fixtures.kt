@@ -23,8 +23,8 @@ internal class Memory : PrivateStorage {
         if (key == "session" && refuseSession) throw Failure(Problem.Storage)
         if (bytes == null) values.remove(key) else values[key] = bytes
     }
-    override fun clearDownloads(groups: Set<String>) {
-        values.keys.removeAll { it.startsWith("cache/") && (groups.isEmpty() || it.split('/')[2] in groups) }
+    override fun clearDownloads(groups: Set<String>, keeping: Set<String>) {
+        values.keys.removeAll { it !in keeping && it.startsWith("cache/") && (groups.isEmpty() || it.split('/')[2] in groups) }
     }
 }
 

@@ -31,7 +31,9 @@ val LocalImages = staticCompositionLocalOf<MerchantImages?> { null }
 
 @Composable
 fun ActivityList(model: SureModel, client: SureClient, history: Screen.HistoryList? = null, picked: Transaction? = null) {
-    val account = history?.account
+    val account = history?.account?.let { original ->
+        model.accounts.value?.firstOrNull { it.id == original.id } ?: original
+    }
     val resource = if (history == null) model.activity else model.history(account)
     ReportHistoryFailure(model, resource, when {
         account != null -> HistoryScope.Account
