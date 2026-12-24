@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.*
@@ -117,12 +118,22 @@ class SureUiTest {
         ui.waitUntil(8_000) { ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun tap(label: String) {
+    private fun enabledAction(label: String): SemanticsNodeInteraction {
         val target = (hasText(label) or hasContentDescription(label)) and hasClickAction() and isEnabled()
         ui.waitUntil(8_000) { ui.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
-        val node = ui.onAllNodes(target).onFirst()
+        return ui.onAllNodes(target).onFirst()
+    }
+
+    private fun tap(label: String) {
+        val node = enabledAction(label)
         if (!node.isDisplayed()) node.performScrollTo()
         node.performClick()
+    }
+
+    // Scrollable forms move when the platform keyboard opens. Activate the
+    // visible button via its accessibility action instead of tapping stale coordinates.
+    private fun submitForm(label: String) {
+        enabledAction(label).performScrollTo().assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
     }
     private fun icon(name: String) { ui.onNodeWithContentDescription(name).performClick() }
     private fun field(name: String, value: String) {
@@ -277,7 +288,7 @@ class SureUiTest {
         await("Fictional bookstore")
         await("Keep this draft private")
         assertTrue(storage.map.values.none { "Keep this draft private" in it.decodeToString() })
-        await("Save").performScrollTo().performClick()
+        submitForm("Save")
         ui.waitUntil(5_000) { server.requests.any { it.startsWith("PATCH transactions/") } }
         ui.runOnIdle { contentGeneration.intValue++ }
         await("Save").assertIsNotEnabled()
@@ -334,12 +345,12 @@ class SureUiTest {
         val history = server.requests.count { it == "GET transactions" }
         field("Name", "Local market")
         server.rejected = true
-        await("Save").performScrollTo().performClick()
+        submitForm("Save")
         await("Check the details and try again.")
         ui.runOnIdle { assertEquals("Neighborhood Market", model.recent.value!!.first().name) }
         assertEquals(1, server.requests.count { it.startsWith("PATCH") })
         server.rejected = false
-        await("Save").performScrollTo().performClick()
+        submitForm("Save")
         ui.waitUntil(5_000) { model.stack.lastOrNull() is Screen.Detail || server.requests.count { it.startsWith("PATCH") } == 2 }
         ui.waitUntil(5_000) { model.stack.lastOrNull() is Screen.Detail }
         await("Local market")
@@ -512,11 +523,7 @@ class SureUiTest {
         await("Verify and connect").assertIsNotEnabled()
         server.rejectKey = false
         field("New API key", "sample-new")
-        // The button moves while the software keyboard opens. Exercise its
-        // accessibility action independently of the keyboard's animation speed.
-        val verify = hasText("Verify and connect") and hasClickAction() and isEnabled()
-        ui.waitUntil(8_000) { ui.onAllNodes(verify).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(verify).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        submitForm("Verify and connect")
         tap("Open Sure")
         await("Net worth")
         val replacement = model.client!!
