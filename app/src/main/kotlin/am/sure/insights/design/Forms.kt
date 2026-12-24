@@ -117,7 +117,10 @@ fun <T> Picker(
     }
 }
 
-class ActionState(private val scope: CoroutineScope) {
+class ActionState(
+    private val scope: CoroutineScope,
+    private val failed: (Problem) -> Unit = {},
+) {
     var busy by mutableStateOf(false)
         private set
     var problem by mutableStateOf<Problem?>(null)
@@ -133,6 +136,7 @@ class ActionState(private val scope: CoroutineScope) {
                 success(value)
             } catch (error: Failure) {
                 problem = error.problem
+                failed(error.problem)
             } finally {
                 busy = false
             }

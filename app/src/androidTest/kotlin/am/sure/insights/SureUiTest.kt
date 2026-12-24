@@ -35,6 +35,8 @@ class SureUiTest {
     @get:org.junit.Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val storage = TestStorage()
+    private val testDocuments = TestDocuments()
+    private val contentGeneration = androidx.compose.runtime.mutableIntStateOf(0)
     private val server = TestServer(instrumentation.context.assets)
     @Volatile private var now = Instant.parse("2024-02-15T15:00:00Z")
     private val clock = object : Clock() {
@@ -81,7 +83,7 @@ class SureUiTest {
             val host = ui.activity
             host.enableEdgeToEdge()
             model = ViewModelProvider(host, viewModelFactory {
-                initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver), icons, watch, reporting) }
+                initializer { SureModel(connection, local, browser, storage, clock, testDocuments, icons, watch, reporting) }
             })[SureModel::class.java]
         }
         val base = ui.activity
@@ -91,9 +93,10 @@ class SureUiTest {
             }
         ) else base
         ui.setContent {
-            CompositionLocalProvider(LocalContext provides context, LocalResources provides context.resources,
+            CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides testDocuments,
+                LocalContext provides context, LocalResources provides context.resources,
                 LocalConfiguration provides context.resources.configuration) {
-                SureTheme { SureApp(model) }
+                androidx.compose.runtime.key(contentGeneration.intValue) { SureTheme { SureApp(model) } }
             }
         }
         await(expected)
@@ -650,6 +653,89 @@ class SureUiTest {
         assertFalse(last.sharing)
         assertTrue(last.records.isEmpty())
         assertEquals(2, watchPackets.size)
+    }
+
+    private fun checkCsv(rejected: Boolean) {
+        server.files = FileFixture().also { it.refuseImport = rejected }
+        demo()
+        tap("More")
+        tap("Imports")
+        await("No imports yet.")
+        testDocuments.cancel = true
+        tap("Choose a file")
+        ui.runOnIdle { assertNull(model.transfers?.draft) }
+        testDocuments.cancel = false
+        tap("Choose a file")
+        await("Import transactions")
+        assertFalse(server.requests.any { it.startsWith("POST imports") })
+        tap("Check file with Sure")
+        await("Ready to import · 1 row")
+        assertEquals(2, server.requests.count { it == "POST imports/preflight" })
+        tap("Review import")
+        assertFalse(server.requests.contains("POST imports"))
+        tap("Import into Sure")
+    }
+
+    @Test fun importSendsOnlyAfterReviewAndDisplaysTheServerRows() {
+        checkCsv(false)
+        await("Valid rows")
+        await("Book")
+        await("-2.00 USD")
+        assertEquals(1, server.requests.count { it == "POST imports" })
+        assertNull(model.transfers?.draft)
+    }
+
+    @Test fun recreatingContentDuringAnUploadKeepsOneSubmissionAndItsReply() {
+        val response = kotlinx.coroutines.CompletableDeferred<Unit>()
+        server.importReply = response
+        try {
+            checkCsv(false)
+            ui.waitUntil(5_000) { server.requests.contains("POST imports") }
+            ui.runOnIdle {
+                contentGeneration.intValue++
+                assertTrue(model.transfers?.draft?.action?.busy == true)
+            }
+            await("Import transactions")
+            await("Import into Sure").assertIsNotEnabled()
+            response.complete(Unit)
+            await("Valid rows")
+            await("Book")
+            assertEquals(1, server.requests.count { it == "POST imports" })
+            assertTrue(storage.map.values.none { "2024-02-10,Book,-2.00" in it.decodeToString() })
+        } finally { response.complete(Unit) }
+    }
+
+    @Test fun refusedCsvShowsTheRetainedUploadWithoutRetryingTheWrite() {
+        checkCsv(true)
+        tap("Return to Imports")
+        await("Transactions")
+        ui.waitUntil(5_000) { server.requests.count { it == "GET imports" } >= 2 }
+        assertEquals(1, server.requests.count { it == "POST imports" })
+        assertNull(model.transfers?.draft)
+    }
+
+    @Test fun exportedRecordsAreWrittenOnlyAfterSelectingADestination() {
+        server.files = FileFixture()
+        demo()
+        tap("More")
+        tap("Exports")
+        tap("Request export")
+        assertFalse(server.requests.contains("POST family_exports"))
+        tap("Prepare export")
+        await("Your export is ready.")
+        testDocuments.cancel = true
+        tap("Save file · 2 bytes")
+        ui.runOnIdle {
+            assertEquals("Sure-2024-02-15.ndjson", testDocuments.name)
+            assertNull(testDocuments.received)
+            assertFalse(server.requests.any { it.endsWith("/download") })
+        }
+        testDocuments.cancel = false
+        tap("Save file · 2 bytes")
+        await("Export saved.")
+        assertEquals("{}", testDocuments.received?.decodeToString())
+        assertTrue(testDocuments.temporary!!.all { it == 0.toByte() })
+        assertEquals(1, server.requests.count { it.endsWith("/download") })
     }
 
     @Test fun accountHistoryChecksWindowsAndRecordsOverdraftsWithoutParsingServerText() {

@@ -16,10 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import am.sure.insights.platform.ChosenDocument
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.launch
 
 private val ImportJob.label: String get() = when (type) {
     "TransactionImport" -> "Transactions"
@@ -32,12 +30,9 @@ private val ImportJob.label: String get() = when (type) {
 
 @Composable
 fun ImportsPage(model: SureModel, api: SureClient) {
-    var document by remember { mutableStateOf<ChosenDocument?>(null) }
-    var outcome by remember { mutableStateOf<String?>(null) }
-    val action = rememberAction()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) action.submit({ model.documents.read(uri) }) { document = it; outcome = null }
-    }
+    val files = model.transfers ?: return
+    val action = files.choosing
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), files::choose)
     Column {
         SectionHeader(model, "Imports")
         Page {
@@ -48,9 +43,9 @@ fun ImportsPage(model: SureModel, api: SureClient) {
                 action.Feedback()
                 MainButton("Choose a file", !action.busy) { picker.launch(arrayOf("*/*")) }
             }
-            outcome?.let { Caption(it) }
+            files.outcome?.let { Caption(it) }
             Heading("Imports on Sure")
-            Remote(api, model.refreshId, fetch = { api.imports.list().sortedByDescending { it.created } }) { jobs ->
+            Remote(api, model.refreshId, files.importRevision, fetch = { api.imports.list().sortedByDescending { it.created } }) { jobs ->
                 Records(jobs, "No imports yet.") { job ->
                     MenuRow(job.label, "${job.status.prose()} · ${job.created.shortTime()}") {
                         model.push(Screen.ImportInfo(job))
@@ -59,73 +54,48 @@ fun ImportsPage(model: SureModel, api: SureClient) {
             }
         }
     }
-    document?.let { file ->
-        ImportEditor(model, api, file, { document = null }) { job, result ->
-            document = null
-            outcome = result
-            model.refresh()
-            if (job != null) model.push(Screen.ImportInfo(job))
-        }
-    }
+    files.draft?.let { ImportEditor(model, api, it, files::discard) }
 }
 
 @Composable
-private fun ImportEditor(model: SureModel, api: SureClient, document: ChosenDocument, close: () -> Unit,
-                         completed: (ImportJob?, String?) -> Unit) {
-    val service = api.imports
-    val action = rememberAction()
-    var options by remember { mutableStateOf(CsvOptions()) }
-    var checked by remember { mutableStateOf<Pair<CsvOptions, FileCheck>?>(null) }
-    var confirm by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<String?>(null) }
-    val result = checked?.takeIf { it.first == options }?.second
-    val scope = rememberCoroutineScope()
-    Sheet(if (document.archive) "Restore a Sure export" else "Import transactions", { if (!action.busy) close() }) {
+private fun ImportEditor(model: SureModel, api: SureClient, draft: UploadDraft, close: () -> Unit) {
+    val document = draft.document
+    val action = draft.action
+    val result = draft.result
+    Sheet(if (document.archive) "Restore a Sure export" else "Import transactions", close) {
         Fact("File size", "${document.bytes} bytes")
         Caption("This sends the file to ${api.server.label}. Only continue if you trust this server.")
         if (api.server.isDemo) Caption("The demo is public. Do not submit personal or financial data.", color = Ink.negative)
         if (!document.archive && !action.busy) {
-            CsvFields(model, service, options, checked?.second?.headers.orEmpty()) { options = it; confirm = false }
+            CsvFields(model, api.imports, draft.options, draft.headers, draft::edit)
         }
         if (document.skipCheck) {
             Caption("This archive is too large for Sure’s file check. Sure will process it in parts.")
         } else if (result != null) {
-            Text(if (result.valid) "Ready to import · ${result.count} rows" else "Check the file and settings",
+            val rows = if (result.count == 1) "1 row" else "${result.count} rows"
+            Text(if (result.valid) "Ready to import · $rows" else "Check the file and settings",
                 style = MaterialTheme.typography.titleMedium)
             (result.errors + result.warnings).forEach { PrivateText(it) }
         }
-        progress?.let { Caption(it) }
-        action.Feedback()
-        if (!document.skipCheck && result?.valid != true) {
-            MainButton("Check file with Sure", !action.busy) {
-                val draft = options
-                action.submit({
-                    if (document.archive) draft to service.checkArchive(document.text) else {
-                        val first = service.check(draft.file(document.text))
-                        val guessed = if (checked == null) draft.guess(first.headers) else draft
-                        guessed to if (guessed == draft) first else service.check(guessed.file(document.text))
-                    }
-                }) { options = it.first; checked = it }
-            }
-        } else if (!confirm) {
-            MainButton("Review import", !action.busy) { confirm = true }
-        } else {
-            Caption(if (document.archive) "Sure will add the accounts, transactions and other records in this file. You can only undo this on the web."
-                else "Sure will add ${result?.count} rows as transactions. You can only undo this on the web.")
-            MainButton("Import into Sure", !action.busy) {
-                val draft = options
-                action.submit({
-                    if (document.archive) {
-                        val state = service.restore(document.text, document.sessionId, progress = { count, total ->
-                            scope.launch { progress = "Uploaded $count of $total parts" }
-                        })
-                        null to when (state) {
-                            "complete" -> "Sure finished importing this file."
-                            "failed" -> "The import failed. Check Sure for details."
-                            else -> "Sure is still processing the file. Check the import list for progress."
-                        }
-                    } else service.publish(draft.file(document.text)) to null
-                }) { completed(it.first, it.second) }
+        draft.progress?.let { Caption(it) }
+        val failure = draft.submissionFailure
+        if (failure == null) action.Feedback() else {
+            Caption(when {
+                failure == Problem.Server || failure == Problem.InvalidInput ->
+                    "Sure may have kept the file without starting the import. Check Imports and finish on the web if needed."
+                failure == Problem.Conflict -> "Sure already has a different upload for this file. Choose it again to start over."
+                failure.permitsOfflineRead -> "The upload may have reached Sure. Check Imports before sending it again."
+                else -> failure.wording()
+            }, color = Ink.negative)
+            MainButton("Return to Imports", click = close)
+        }
+        when {
+            !draft.ready -> MainButton("Check file with Sure", !action.busy, click = draft::check)
+            !draft.reviewed -> MainButton("Review import", !action.busy, click = draft::review)
+            else -> {
+                Caption(if (document.archive) "Sure will add the accounts, transactions and other records in this file. You can only undo this on the web."
+                    else "Sure will add the checked transactions. You can only undo this on the web.")
+                MainButton("Import into Sure", !action.busy, click = draft::publish)
             }
         }
     }

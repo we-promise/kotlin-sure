@@ -77,6 +77,8 @@ class SureModel(
         private set
     var refreshId by mutableIntStateOf(0)
         private set
+    var transfers by mutableStateOf<FileTransfers?>(null)
+        private set
     var chat by mutableStateOf<ChatState?>(null)
         private set
     val selfHosted get() = connection.selfHostedAvailable
@@ -303,6 +305,8 @@ class SureModel(
         tab = Tab.Home
         chat?.close()
         chat = null
+        transfers?.close()
+        transfers = null
     }
 
     private fun install(
@@ -311,6 +315,12 @@ class SureModel(
         resetFinancialState()
         client = value
         chat = ChatState(value.chats, localChats.forSession(value), clock, viewModelScope)
+        transfers = FileTransfers(value, documents, viewModelScope) { job ->
+            if (client === value) {
+                refresh()
+                if (job != null && stack.lastOrNull() == Screen.More(Section.Imports)) push(Screen.ImportInfo(job))
+            }
+        }
         lastTransactionAccount = saved?.transactionAccount
         if (preview != null) balances.seed(preview)
         watchStatus = WatchStatus()

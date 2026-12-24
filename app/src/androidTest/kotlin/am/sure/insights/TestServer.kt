@@ -37,6 +37,8 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var rejectAcknowledgment = false
     @Volatile var portfolio: PortfolioFixture? = null
     @Volatile var accountHistory: AccountHistoryFixture? = null
+    @Volatile var files: FileFixture? = null
+    @Volatile var importReply: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     @Volatile var monthlyBills = false
     @Volatile var paymentsUnavailable = false
     private val recurring = JSONArray().apply {
@@ -97,6 +99,8 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
         if (offline) throw Failure(Problem.Offline)
         portfolio?.respond(path, spec)?.let { return it }
         accountHistory?.respond(path, spec)?.let { return it }
+        if (path == "imports" && spec.method == Method.POST) importReply?.await()
+        files?.respond(path, spec)?.let { return it }
         val accounts = spec.url.queryParameter("account_id")
         return when {
             path == "auth/sso_providers" -> json("""{"providers":[]}""")
