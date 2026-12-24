@@ -54,11 +54,27 @@ fun interface Exchange {
     suspend fun execute(spec: CallSpec): Answer
 }
 
-internal class HttpExchange : Exchange {
-    private val client = OkHttpClient.Builder()
+private class GatewayChallenge : IOException()
+
+internal class HttpExchange(builder: OkHttpClient.Builder = OkHttpClient.Builder()) : Exchange {
+    private val client = builder
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)
+        .addNetworkInterceptor { chain ->
+            val response = chain.proceed(chain.request())
+            when (response.code) {
+                // OkHttp otherwise replays a 503 with Retry-After: 0 even for POST and DELETE.
+                // Only the typed retry policy may start a second exchange.
+                503 -> response.newBuilder().removeHeader("Retry-After").build()
+                // Direct proxy challenges are converted to a protocol error by OkHttp.
+                407 -> {
+                    response.close()
+                    throw GatewayChallenge()
+                }
+                else -> response
+            }
+        }
         .callTimeout(30, TimeUnit.SECONDS)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -82,7 +98,7 @@ internal class HttpExchange : Exchange {
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWithException(e.transportFailure())
+                continuation.resumeWithException(if (e is GatewayChallenge) Failure(Problem.Gateway) else e.transportFailure())
             }
             override fun onResponse(call: Call, response: Response) {
                 try {

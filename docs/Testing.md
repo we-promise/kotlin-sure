@@ -1,6 +1,6 @@
 # Build and test
 
-Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the Gradle wrapper. Set `ANDROID_HOME` or use an ignored `local.properties` containing `sdk.dir`. The wrapper verifies its Gradle 9.3.1 distribution against the pinned SHA-256. A first build needs network access to download public dependencies.
+Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the Gradle wrapper. Set `ANDROID_HOME` or use an ignored `local.properties` containing `sdk.dir`. Both apps read `sureVersionName` from `gradle.properties`. Their version codes are distinct for the shared application ID. Release builds run R8 with resource shrinking. The wrapper verifies its Gradle 9.3.1 distribution against the pinned SHA-256. A first build needs network access to download public dependencies.
 
 ## Local checks
 
@@ -11,7 +11,7 @@ Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the 
 python3 scripts/test_compare_swift.py
 ```
 
-Core tests run without Android. They cover typed contract decoding, complete page validation, redirects, redacted reports, credentials, token rotation, server changes, private downloads, date windows, classification and minor units, budgets, cash flow, bills, investments, chats, imports, exports and watch consent. The app unit tests check UI state independent of device rendering. The shared Wear tests check packet ordering, limits and logout. The comparison tests build temporary Git histories locally.
+Core tests run without Android. The transport suite starts a loopback HTTPS server with an ephemeral certificate. Only its test client trusts that certificate. It checks request headers, cookie isolation, cancellation, body limits, redirects, gateway responses and single delivery of writes on a 503 with an immediate retry header. They cover typed contract decoding, complete page validation, redirects, redacted reports, credentials, token rotation, server changes, private downloads, date windows, classification and minor units, budgets, cash flow, bills, investments, chats, imports, exports and watch consent. The app unit tests check UI state independent of device rendering. The shared Wear tests check packet ordering, limits and logout. The comparison tests build temporary Git histories locally.
 
 ## Instrumented checks
 
