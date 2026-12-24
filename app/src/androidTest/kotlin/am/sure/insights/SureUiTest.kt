@@ -139,6 +139,29 @@ class SureUiTest {
         capture("balances")
     }
 
+    @Test fun inlineMerchantTagsAndCalendar() {
+        demo()
+        tap("Activity")
+        tap("Neighborhood Market")
+        tap("Merchant")
+        tap("Corner Market")
+        ui.waitUntil(5_000) { model.activity.value?.first()?.merchant?.name == "Corner Market" }
+        tap("Tags")
+        await("Save tags")
+        ui.onNode(hasText("Essential") and isToggleable()).assertIsOn().performClick().assertIsOff()
+        tap("Save tags")
+        ui.waitUntil(5_000) { model.activity.value?.first()?.tags?.isEmpty() == true }
+        ui.runOnIdle {
+            assertEquals("Corner Market", model.recent.value!!.first().merchant?.name)
+            assertTrue(model.recent.value!!.first().tags.isEmpty())
+        }
+        icon("Edit transaction")
+        tap("Date")
+        tap("Done")
+        await("Feb 15, 2024")
+        assertEquals(2, server.requests.count { it.startsWith("PATCH transactions/") })
+    }
+
     @Test fun editsOnlyAfterConfirmation() {
         demo()
         tap("Activity")

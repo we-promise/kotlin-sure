@@ -173,15 +173,15 @@ fun MenuRow(
 }
 
 @Composable
-fun Fact(name: String, value: String, amount: Boolean = false, color: Color = Ink.text) {
+fun Fact(name: String, value: String, amount: Boolean = false, color: Color = Ink.text, modifier: Modifier = Modifier) {
     if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
-        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Caption(name)
             Text(value, if (amount) Modifier.amountPrivacy() else Modifier, color = color, style = MaterialTheme.typography.labelMedium)
         }
         return
     }
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
+    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(name, Modifier.weight(1f), color = Ink.muted, style = MaterialTheme.typography.bodyMedium)
         Text(value, Modifier.weight(1.35f).then(if (amount) Modifier.amountPrivacy() else Modifier),

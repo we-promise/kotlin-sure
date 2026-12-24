@@ -27,6 +27,9 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
     @Volatile var mfa = false
     @Volatile var sent = false
     @Volatile var savedName: String? = null
+    @Volatile var changedMerchant = false
+    @Volatile var clearedTags = false
+    private val merchant = """{"id":"00000000-0000-4000-8000-000000000409","name":"Corner Market"}"""
     @Volatile var rejected = false
     @Volatile var rejectAcknowledgment = false
 
@@ -92,13 +95,19 @@ internal class TestServer(private val assets: AssetManager) : Exchange {
             path.startsWith("transactions/") && spec.method == Method.PATCH -> {
                 if (rejected) json(fixture("error-validation"), 422) else {
                     val row = JSONObject(fixture("transactions-page-1")).getJSONArray("transactions").getJSONObject(0)
-                    savedName = JSONObject(spec.body!!).getJSONObject("transaction").optString("name", "Neighborhood Market")
+                    val fields = JSONObject(spec.body!!).getJSONObject("transaction")
+                    savedName = fields.optString("name", savedName ?: "Neighborhood Market")
+                    if (fields.has("merchant_id")) changedMerchant = true
+                    if (fields.has("tag_ids")) clearedTags = fields.getJSONArray("tag_ids").length() == 0
+                    if (changedMerchant) row.put("merchant", JSONObject(merchant))
+                    if (clearedTags) row.put("tags", JSONArray())
                     json(row.put("name", savedName).toString())
                 }
             }
             path.startsWith("merchants/") && path.endsWith("/logo") -> json("{}", 404)
             path == "categories" -> empty("categories")
-            path == "tags" || path == "merchants" -> json("[]")
+            path == "tags" -> json("[]")
+            path == "merchants" -> json("[$merchant]")
             path == "provider_connections" -> json(fixture("provider-connections-success"))
             path == "cash_flow" -> json(flow())
             path == "budgets" -> json(fixture("budgets-page-$page"))

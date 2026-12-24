@@ -155,7 +155,7 @@ private fun TradeEditor(model: SureModel, service: Investments, accounts: List<A
     var account by remember { mutableStateOf(accounts.singleOrNull()) }
     var security by remember { mutableStateOf<Security?>(null) }
     var ticker by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf((trade?.date ?: model.today).toString()) }
+    var date by remember { mutableStateOf(trade?.date ?: model.today) }
     var notes by remember { mutableStateOf(trade?.notes.orEmpty()) }
     var terms by remember { mutableStateOf(trade == null) }
     var side by remember { mutableStateOf(trade?.side ?: Side.Buy) }
@@ -176,7 +176,7 @@ private fun TradeEditor(model: SureModel, service: Investments, accounts: List<A
             Field("Notes", notes, !action.busy, multiline = true) { notes = it }
             SwitchLine("Change trade terms", terms) { terms = it }
         }
-        Field("Date (YYYY-MM-DD)", date, !action.busy) { date = it }
+        DateField("Date", date, !action.busy) { date = it }
         if (terms) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Side.entries.forEach { item -> FilterChip(item == side, { side = item }, { Text(item.name) }) }
@@ -191,7 +191,7 @@ private fun TradeEditor(model: SureModel, service: Investments, accounts: List<A
         MainButton("Save trade", !action.busy && ready) {
             action.submit({
                 val values = if (terms) Terms(side, enteredDecimal(quantity), enteredDecimal(price)) else null
-                val day = enteredDate(date)
+                val day = date
                 if (trade == null) {
                     val selected = account ?: throw Failure(Problem.InvalidInput)
                     service.create(selected.id, day, values ?: throw Failure(Problem.InvalidInput),

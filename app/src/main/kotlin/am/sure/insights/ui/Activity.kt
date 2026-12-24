@@ -185,6 +185,8 @@ fun TransactionDetail(
     siblings: List<Transaction>, embedded: Boolean = false,
 ) {
     var move by remember { mutableStateOf(false) }
+    var merchant by remember { mutableStateOf(false) }
+    var tags by remember { mutableStateOf(false) }
     val income = entry.nature == Nature.Income
     Column {
         Header("Transaction", if (embedded) null else model::pop) {
@@ -206,13 +208,12 @@ fun TransactionDetail(
                 RuleLine(0)
                 Fact("Account", entry.account.name)
                 RuleLine(0)
-                Box(Modifier.clickable(role = Role.Button, onClickLabel = "Change category") { move = true }
-                    .heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                    Fact("Category", entry.category?.name ?: "Uncategorized")
-                }
+                ChoiceFact("Category", entry.category?.name ?: "Uncategorized") { move = true }
                 RuleLine(0)
-                Fact("Merchant", entry.merchant?.name ?: "None")
-                Fact("Tags", entry.tags.joinToString { it.name }.ifEmpty { "None" })
+                ChoiceFact("Merchant", entry.merchant?.name ?: "None") { merchant = true }
+                RuleLine(0)
+                ChoiceFact("Tags", entry.tags.joinToString { it.name }.ifEmpty { "None" }) { tags = true }
+                RuleLine(0)
                 Fact("From", entry.source?.ifBlank { null } ?: "Sure")
             }
             entry.notes?.takeIf { it.isNotBlank() }?.let { Heading("Notes"); Panel { PrivateText(it) } }
@@ -230,6 +231,60 @@ fun TransactionDetail(
         }
     }
     if (move) MoveSheet(model, client, entry) { move = false }
+    if (merchant) MerchantSheet(model, client, entry) { merchant = false }
+    if (tags) TagsSheet(model, client, entry) { tags = false }
+}
+
+@Composable
+private fun ChoiceFact(name: String, value: String, select: () -> Unit) {
+    Fact(name, value, modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Change " + name.lowercase(),
+        onClick = select).heightIn(min = 48.dp))
+}
+
+@Composable
+private fun MerchantSheet(model: SureModel, client: SureClient, entry: Transaction, close: () -> Unit) {
+    val action = rememberAction()
+    var query by remember { mutableStateOf("") }
+    Sheet("Change merchant", { if (!action.busy) close() }) {
+        Field("Search merchants", query, !action.busy) { query = it }
+        action.Feedback()
+        Remote(client, fetch = { client.transactions.merchants() }) { choices ->
+            val rows = choices.filter { it.name.contains(query.trim(), ignoreCase = true) }
+            Records(rows, "No matching merchants.") { row ->
+                MenuRow(row.name, selected = row.id == entry.merchant?.id, enabled = !action.busy) {
+                    action.submit({ client.transactions.assignMerchant(entry.id, row.id) }) {
+                        model.changed(entry.id, it)
+                        close()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagsSheet(model: SureModel, client: SureClient, entry: Transaction, close: () -> Unit) {
+    val action = rememberAction()
+    var selected by remember(entry) { mutableStateOf(entry.tags.map { it.id }.toSet()) }
+    Sheet("Change tags", { if (!action.busy) close() }) {
+        action.Feedback()
+        Remote(client, fetch = { client.transactions.tags() }) { choices ->
+            val rows = (choices + entry.tags).distinctBy { it.id }.sortedBy { it.name.lowercase() }
+            if (rows.isEmpty()) Caption("Create a tag in More.")
+            rows.forEach { tag ->
+                SwitchLine(tag.name, tag.id in selected) { checked ->
+                    if (!action.busy) selected = if (checked) selected + tag.id else selected - tag.id
+                }
+            }
+            MainButton("Save tags", enabled = !action.busy && rows.isNotEmpty()) {
+                val chosen = selected
+                action.submit({ client.transactions.assignTags(entry.id, chosen) }) {
+                    model.changed(entry.id, it)
+                    close()
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -240,7 +295,7 @@ private fun MoveSheet(model: SureModel, client: SureClient, entry: Transaction, 
         model.changed(entry.id, it)
         close()
     }
-    Sheet("Change category", close) {
+    Sheet("Change category", { if (!action.busy) close() }) {
         Field("Search categories", query) { query = it }
         action.Feedback()
         Remote(client, fetch = { client.transactions.categories() }) { categories ->

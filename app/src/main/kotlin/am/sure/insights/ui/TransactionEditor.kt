@@ -24,7 +24,7 @@ fun TransactionEditor(model: SureModel, api: SureClient, screen: Screen.Editor) 
     val currency = existing?.money?.currency ?: account?.balance?.currency
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
     var amount by remember { mutableStateOf(existing?.money?.amount?.abs()?.toPlainString().orEmpty()) }
-    var date by remember { mutableStateOf((existing?.date ?: model.today).toString()) }
+    var date by remember { mutableStateOf(existing?.date ?: model.today) }
     var income by remember { mutableStateOf(existing?.nature == Nature.Income) }
     var category by remember { mutableStateOf(existing?.category) }
     var merchant by remember { mutableStateOf(existing?.merchant) }
@@ -43,7 +43,7 @@ fun TransactionEditor(model: SureModel, api: SureClient, screen: Screen.Editor) 
                 Field("Amount" + (currency?.let { " ($it)" } ?: ""), amount,
                     keyboard = KeyboardType.Decimal) { amount = it }
                 SwitchLine("Income", income) { income = it }
-                Field("Date (YYYY-MM-DD)", date) { date = it }
+                DateField("Date", date, !action.busy) { date = it }
             }
             Group {
                 if (existing == null) {
@@ -73,7 +73,7 @@ fun TransactionEditor(model: SureModel, api: SureClient, screen: Screen.Editor) 
                     if (currency == null || selectedAccount == null) throw Failure(Problem.InvalidInput)
                     val ids = tags.map { it.id }.toSet()
                     val prior = existing?.tags.orEmpty().map { it.id }.toSet()
-                    val draft = TransactionEdit(name.trim(), enteredDate(date), Money.entered(amount, currency),
+                    val draft = TransactionEdit(name.trim(), date, Money.entered(amount, currency),
                         if (income) Nature.Income else Nature.Expense, notes.trim(), category?.id,
                         merchant?.id?.takeIf { it != existing?.merchant?.id }, ids.takeIf { it != prior })
                     if (existing == null) service.create(selectedAccount, draft) else service.edit(existing.id, draft)

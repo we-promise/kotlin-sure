@@ -130,18 +130,18 @@ fun AccountValues(model: SureModel, client: SureClient, account: Account) {
 private fun ValueEditor(model: SureModel, client: SureClient, account: Account, saved: Valuation?, close: () -> Unit) {
     val action = rememberAction()
     var amount by remember { mutableStateOf(saved?.value?.toPlainString().orEmpty()) }
-    var date by remember { mutableStateOf((saved?.date ?: model.today).toString()) }
+    var date by remember { mutableStateOf(saved?.date ?: model.today) }
     var notes by remember { mutableStateOf(saved?.notes.orEmpty()) }
     Sheet(if (saved == null) "Record a value" else "Edit recorded value", { if (!action.busy) close() }) {
         Fact("Account", account.name)
         if (saved != null && saved.value == null) Fact("Recorded value", saved.display, amount = true)
         Field("Value (${account.balance.currency})", amount, !action.busy, KeyboardType.Decimal) { amount = it }
-        Field("Date (YYYY-MM-DD)", date, !action.busy) { date = it }
+        DateField("Date", date, !action.busy) { date = it }
         Field("Notes", notes, !action.busy, multiline = true) { notes = it }
         action.Feedback()
         MainButton("Save", !action.busy && amount.isNotBlank()) {
             action.submit({
-                client.saveValue(account, enteredDate(date), enteredDecimal(amount, signed = true), notes, saved?.id)
+                client.saveValue(account, date, enteredDecimal(amount, signed = true), notes, saved?.id)
             }) { close(); model.refresh() }
         }
     }

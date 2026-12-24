@@ -95,6 +95,12 @@ class Transactions internal constructor(private val auth: Authorized) {
     suspend fun move(id: String, categoryId: String?) =
         save(id.uuid(), Fields(category_id = categoryId?.uuid()?.let(::JsonPrimitive) ?: JsonNull))
 
+    suspend fun assignMerchant(id: String, merchant: String) =
+        save(id.uuid(), Fields(merchant_id = merchant.uuid()))
+
+    suspend fun assignTags(id: String, tags: Set<String>) =
+        save(id.uuid(), Fields(tag_ids = tags.map { it.uuid() }.sorted()))
+
     suspend fun delete(id: String) {
         auth.request("transactions/${id.uuid()}", Method.DELETE, expected = setOf(200, 204))
         auth.downloads.invalidate("transactions", "budget", "month", "accounts", "balance_sheet")
@@ -180,7 +186,7 @@ private fun TransactionEdit.fields(account: String?): Fields {
     validInput(name.isNotBlank() && amount.amount.signum() > 0)
     val category = categoryId?.let { JsonPrimitive(it.uuid()) } ?: if (account == null) JsonNull else null
     return Fields(account, date.toString(), JsonPrimitive(amount.amount), name.trim(), nature.name.lowercase(),
-        notes.takeIf { account == null || it.isNotEmpty() }, category, merchantId?.uuid(), tagIds?.map { it.uuid() })
+        notes.takeIf { account == null || it.isNotEmpty() }, category, merchantId?.uuid(), tagIds?.map { it.uuid() }?.sorted())
 }
 
 @Serializable private class Named(val name: String)

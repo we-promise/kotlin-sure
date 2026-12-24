@@ -22,7 +22,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.*
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
+
 
 @Composable
 fun Field(
@@ -45,10 +45,29 @@ fun Field(
         } }) else null)
 }
 
-fun enteredDate(value: String): LocalDate = try {
-    LocalDate.parse(value.trim())
-} catch (_: DateTimeParseException) {
-    throw Failure(Problem.InvalidInput)
+/** Material dates are UTC midnights. Calendar dates must never cross a day in the device's zone. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateField(label: String, value: LocalDate, enabled: Boolean = true, change: (LocalDate) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val dayMillis = 86_400_000L
+    MenuRow(label, value.shortDate(), enabled = enabled) { picking = true }
+    if (picking) {
+        val picker = rememberDatePickerState(
+            initialSelectedDateMillis = value.toEpochDay() * dayMillis,
+            yearRange = minOf(1900, value.year)..maxOf(2100, value.year),
+        )
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                    picker.selectedDateMillis?.let { change(LocalDate.ofEpochDay(Math.floorDiv(it, dayMillis))) }
+                    picking = false
+                }) { Text("Done") }
+            },
+            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } },
+        ) { DatePicker(picker) }
+    }
 }
 
 @Composable

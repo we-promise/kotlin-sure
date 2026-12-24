@@ -156,7 +156,7 @@ private fun BillEditor(model: SureModel, client: SureClient, bill: Bill?, close:
     var name by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var day by remember { mutableStateOf((bill?.day ?: model.today.dayOfMonth).toString()) }
-    var next by remember { mutableStateOf(bill?.next?.toString().orEmpty()) }
+    var next by remember { mutableStateOf(bill?.next ?: model.today) }
     var autopay by remember { mutableStateOf(bill?.autopay ?: false) }
     var url by remember { mutableStateOf(bill?.link.orEmpty()) }
     var notes by remember { mutableStateOf(bill?.notes.orEmpty()) }
@@ -173,7 +173,7 @@ private fun BillEditor(model: SureModel, client: SureClient, bill: Bill?, close:
         Field("Day of month", day, !action.busy, KeyboardType.Number) { day = it }
         SwitchLine("Autopay", autopay) { autopay = it }
         if (bill != null) {
-            Field("Next expected (YYYY-MM-DD)", next, !action.busy) { next = it }
+            DateField("Next expected", next, !action.busy) { next = it }
             Field("Payment link", url, !action.busy, KeyboardType.Uri) { url = it }
             Field("Notes", notes, !action.busy, multiline = true) { notes = it }
         }
@@ -184,7 +184,7 @@ private fun BillEditor(model: SureModel, client: SureClient, bill: Bill?, close:
                 if (bill == null) {
                     val selected = account ?: throw Failure(Problem.InvalidInput)
                     client.bills.create(name, selected, Money.entered(amount, selected.balance.currency), number, autopay, model.today)
-                } else client.bills.edit(bill, number, enteredDate(next), autopay, url, notes)
+                } else client.bills.edit(bill, number, next, autopay, url, notes)
             }, success)
         }
     }
