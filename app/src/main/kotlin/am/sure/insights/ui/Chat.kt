@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
@@ -34,6 +38,13 @@ fun Chat(model: SureModel, client: SureClient) {
     val state = model.chat ?: return
     val wide = LocalWide.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun send() {
+        if (state.draft.isBlank() || state.busy) return
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+        state.send(model::localContext)
+    }
     LaunchedEffect(state) { state.resume() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.resume() }
     BackHandler(!wide && state.showingList) { state.showingList = false }
@@ -77,7 +88,24 @@ fun Chat(model: SureModel, client: SureClient) {
                             }
                         } else if (state.opening) Loading(2)
                     }
-                    items(messages, key = { it.id }) { message -> Bubble(message) }
+                    if (messages.isEmpty() && !state.opening && state.modelStatus == null && state.draft.isBlank()) {
+                        item {
+                            Heading("Ask about your money")
+                            Spacer(Modifier.height(4.dp))
+                            Caption(if (device) "Tap a question to ask this device." else "Tap a question to send it to Sure.")
+                            Spacer(Modifier.height(10.dp))
+                            Group {
+                                starters.forEachIndexed { index, question ->
+                                    if (index > 0) RuleLine(16)
+                                    MenuRow(question, enabled = !state.busy) {
+                                        state.draft = question
+                                        send()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    items(messages, key = { it.id }) { message -> Bubble(message, state) }
                     item {
                         if (state.sending) ReplyPending()
                         if (device && state.modelStatus != null) ModelSetup(state)
@@ -91,10 +119,12 @@ fun Chat(model: SureModel, client: SureClient) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(state.draft, { state.draft = it }, Modifier.weight(1f), enabled = !state.busy,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { send() }),
                     shape = RoundedCornerShape(24.dp), maxLines = 5, placeholder = {
                         Text(if (device) "Ask this device" else "Message Sure")
                     })
-                FilledIconButton({ focus.clearFocus(); state.send(model::localContext) }, Modifier.size(48.dp),
+                FilledIconButton(::send, Modifier.size(48.dp),
                     enabled = !state.busy && state.draft.isNotBlank(),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Ink.chat, contentColor = Ink.onChat)) {
                     Icon(painterResource(R.drawable.icon_send), "Send")
@@ -130,14 +160,21 @@ private fun ModelSetup(state: ChatState) {
     }
 }
 
+private val starters = listOf(
+    "How much did I spend on food last month?",
+    "What changed most in my spending this month?",
+    "Which subscriptions am I paying for?",
+)
+
 @Composable
-private fun Bubble(message: Message) {
+private fun Bubble(message: Message, chat: ChatState) {
     val mine = message.fromUser
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-        Surface(Modifier.widthIn(max = 500.dp).then(if (mine) Modifier.padding(start = 24.dp) else Modifier.padding(end = 24.dp)),
+        Surface(if (mine) Modifier.widthIn(max = 500.dp).padding(start = 24.dp) else Modifier.fillMaxWidth(),
             color = if (mine) Ink.chat else Ink.reply, contentColor = if (mine) Ink.onChat else Ink.text,
             shape = RoundedCornerShape(19.dp, 19.dp, if (mine) 4.dp else 19.dp, if (mine) 19.dp else 4.dp)) {
-            PrivateText(message.text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            if (mine) PrivateText(message.text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            else AssistantReply(message, chat)
         }
     }
 }

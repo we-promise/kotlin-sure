@@ -9,6 +9,13 @@ import kotlinx.serialization.json.*
 import kotlin.test.*
 
 class ChatsTest {
+    @Test fun titleDoesNotSplitEmojiOrCombiningCharacters() {
+        val prefix = "a".repeat(59)
+        assertEquals(prefix + "🌲", (prefix + "🌲more").conversationTitle())
+        assertEquals(prefix + "e\u0301", (prefix + "e\u0301x").conversationTitle())
+        assertEquals("Short", "Short".conversationTitle())
+    }
+
     @Test fun readsEveryPageAndOnlyAcceptsANewReplyAfterTheSubmittedMessage() = runTest {
         val fake = Fake()
         val client = fake.signedIn()

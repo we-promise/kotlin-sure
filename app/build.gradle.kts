@@ -77,6 +77,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("com.google.mlkit:genai-prompt:1.0.0")
+    implementation("org.commonmark:commonmark:0.33.0")
+    implementation("org.commonmark:commonmark-ext-gfm-tables:0.33.0")
     val compose = platform("androidx.compose:compose-bom:2026.03.01")
     implementation(compose)
     androidTestImplementation(compose)

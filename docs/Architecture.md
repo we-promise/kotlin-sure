@@ -73,6 +73,8 @@ A thread stays with the destination chosen before its first message. Sure chat u
 
 **Hide amounts** blurs figures on API 31 and later and masks them on older devices. TalkBack retains the text. Insight and chat prose conceal words containing digits. The setting is a visual privacy control. It does not remove the underlying financial data.
 
+A starter question sends only when tapped, using the visible destination. A previously opened chat resumes for ten minutes. The chat screen formats headings, lists, emphasis, quotes, code and tables as native Compose text. Links and images contribute only their labels or alt text. No URL from a message is fetched. Larger answers fall back to plain text. Only a newly received answer is revealed progressively, and the reveal respects disabled animations. Screen readers receive the whole answer. Hide amounts replaces words containing digits in replies and tables before drawing them.
+
 PostHog and Sentry are off in default builds and absent from release and Wear OS. A separate debug configuration supports [explicit events and redacted crash reports](Reporting.md). Opt-outs persist through logout. The app [disables ML Kit’s startup provider](https://developers.google.com/android/reference/com/google/mlkit/common/MlKit) and initializes it on the first explicit on-device send. Google documents [SDK metrics](https://developers.google.com/ml-kit/android-data-disclosure) including device and app information, identifiers, configured languages and performance data. Review SDK disclosures and Play Data safety before distribution.
 
 ## Wear OS

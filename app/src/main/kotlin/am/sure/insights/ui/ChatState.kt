@@ -22,6 +22,12 @@ class ChatState(
     var detail by mutableStateOf<ThreadDetail?>(null)
         private set
     var draft by mutableStateOf("")
+    var newReply: String? = null
+        private set
+
+    fun markVisible(id: String) {
+        if (newReply == id) newReply = null
+    }
     var destination by mutableStateOf(Destination.Server)
         private set
     var showingList by mutableStateOf(false)
@@ -61,6 +67,7 @@ class ChatState(
         destination = Destination.Server
         resetDownload()
         detail = null
+        newReply = null
         draft = ""
         problem = null
         showingList = false
@@ -92,6 +99,7 @@ class ChatState(
                     }
                 }
                 if (detail?.chat?.matches(item) != true) draft = ""
+                newReply = null
                 accept(data.first)
                 problem = data.second
                 showingList = false
@@ -158,7 +166,7 @@ class ChatState(
                     when (target) {
                         Destination.Device -> local.send(chat?.chat?.id, text, facts)
                         Destination.Server -> {
-                            val thread = chat ?: ThreadDetail(api.create(text.take(60)), emptyList()).also {
+                            val thread = chat ?: ThreadDetail(api.create(text.conversationTitle()), emptyList()).also {
                                 withContext(main) { accept(it); revision++ }
                             }
                             api.send(thread.chat.id, text) { submitted ->
@@ -173,6 +181,7 @@ class ChatState(
                     }
                 }
                 draft = ""
+                newReply = result.messages.lastOrNull()?.takeUnless { it.fromUser }?.id
                 accept(result)
                 revision++
             } catch (failure: Failure) {

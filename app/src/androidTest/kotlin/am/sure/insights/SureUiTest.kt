@@ -58,6 +58,7 @@ class SureUiTest {
     @Volatile private var waitForModel = false
     @Volatile private var failDownload = false
     @Volatile private var localQuestions = 0
+    @Volatile private var localReply = "A reply on this device"
 
     private fun launch(expected: String = "Get started", reporting: Reporting = Reporting(storage), spanish: Boolean = false) {
         val connection = Connection(storage, BackendAccess { entitled }, "test", "test", clock, { UUID.randomUUID().toString() }, server)
@@ -74,7 +75,7 @@ class SureUiTest {
             override suspend fun respond(question: String, previous: List<Message>, context: String): String {
                 if ("Net worth" !in context) throw Failure(Problem.Unavailable)
                 localQuestions++
-                return "A reply on this device"
+                return localReply
             }
         }
         val local = LocalChats(storage, assistant, clock)
@@ -402,26 +403,80 @@ class SureUiTest {
         assertFalse(server.sent)
     }
 
+    @Test fun starterSendsToChosenDeviceAndKeepsTheFullTableAccessibleInPrivacyMode() {
+        localReply = """
+            ## Food spending
+
+            **Groceries** were lower this month.
+
+            | Category | Amount |
+            | --- | ---: |
+            | Groceries | $52.40 |
+            | Dining | $18.00 |
+
+            - Includes posted transactions
+            - Excludes transfers
+        """.trimIndent()
+        demo()
+        tap("Chat")
+        tap("This device")
+        tap("How much did I spend on food last month?")
+        val spoken = "Food spending\nGroceries were lower this month.\nCategory, Amount\nGroceries, $52.40\nDining, $18.00" +
+            "\n• Includes posted transactions\n• Excludes transfers"
+        awaitProse(spoken)
+        assertEquals(Destination.Device, model.chat?.destination)
+        assertEquals(1, localQuestions)
+        assertFalse(server.sent)
+        assertFalse(server.requests.contains("POST chats"))
+        ui.mainClock.advanceTimeBy(3_000)
+        capture("chat-table")
+        tap("Home")
+        icon("Hide amounts")
+        tap("Chat")
+        awaitProse(spoken)
+        capture("chat-private")
+    }
+
+    @Test fun chatResumesOnlyUntilTheTenMinuteBoundary() {
+        demo()
+        tap("Chat")
+        tap("This device")
+        ui.onNode(hasSetTextAction()).performTextInput("One private question")
+        icon("Send")
+        awaitProse("A reply on this device")
+        tap("Home")
+        now = now.plusSeconds(599)
+        tap("Chat")
+        awaitProse("A reply on this device")
+        tap("Home")
+        now = now.plusSeconds(1)
+        tap("Chat")
+        await("Ask Sure")
+        assertNull(model.chat?.detail)
+        assertEquals(1, localQuestions)
+        assertFalse(server.requests.contains("POST chats"))
+    }
+
     @Test fun destinationStaysWithChat() {
         demo()
         tap("Chat")
         tap("This device")
         ui.onNode(hasSetTextAction()).performTextInput("Question for this device")
-        icon("Send")
+        ui.onNode(hasSetTextAction()).performImeAction()
         ui.waitUntil(5_000) { model.chat?.detail?.messages?.size == 2 }
-        ui.onNodeWithContentDescription("A reply on this device").assertExists()
+        awaitProse("A reply on this device")
         assertFalse(server.sent)
         icon("New chat")
         ui.onNode(hasSetTextAction()).performTextInput("How am I doing?")
         icon("Send")
         ui.waitUntil(5_000) { server.sent && model.chat?.sending == false }
-        ui.onNodeWithContentDescription("Your typed Sure response.").assertExists()
+        awaitProse("Your typed Sure response.")
         capture("conversation")
         if (ui.onAllNodes(hasText("Chats") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()) tap("Chats")
         ui.waitUntil(5_000) { ui.onAllNodesWithContentDescription("Question for this device").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithContentDescription("Question for this device").performClick()
         ui.waitUntil(5_000) { model.chat?.destination == Destination.Device }
-        ui.onNodeWithContentDescription("A reply on this device").assertExists()
+        awaitProse("A reply on this device")
     }
 
     @Test fun verifyAndReplaceAnApiKeyOnlyOnItsConnectedServer() {

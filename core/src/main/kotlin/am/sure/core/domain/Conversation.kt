@@ -16,6 +16,14 @@ import java.time.Instant
 @Serializable data class Message(val id: String, val text: String, val fromUser: Boolean, val sent: Instant)
 @Serializable data class ThreadDetail(val chat: Conversation, val messages: List<Message>)
 
+// Keep Android’s UTF-16 pairs and combining characters intact when starting a thread.
+fun String.conversationTitle(): String {
+    if (length <= 60) return this
+    val iterator = java.text.BreakIterator.getCharacterInstance().apply { setText(this@conversationTitle) }
+    val stop = iterator.next(60)
+    return if (stop == java.text.BreakIterator.DONE) this else substring(0, stop)
+}
+
 enum class ModelAvailability { Available, Downloadable, Downloading, Unsupported }
 
 fun interface DeviceAssistant {

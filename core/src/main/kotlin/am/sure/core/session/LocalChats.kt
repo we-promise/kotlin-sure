@@ -71,7 +71,7 @@ class LocalChats private constructor(
         if (result.isBlank()) throw Failure(Problem.Unavailable)
         val reply = Message(id(), result, false, clock.instant())
         val messages = history + sent + reply
-        val chat = Conversation(chatId ?: id(), previous?.chat?.title ?: sent.text.take(60),
+        val chat = Conversation(chatId ?: id(), previous?.chat?.title ?: sent.text.conversationTitle(),
             reply.sent, messages.size, Destination.Device)
         val detail = ThreadDetail(chat, messages)
         return lock.withLock {

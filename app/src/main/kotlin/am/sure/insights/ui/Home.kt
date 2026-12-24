@@ -201,7 +201,9 @@ private fun Latest(model: SureModel, client: SureClient) {
 @Composable
 fun PrivateText(value: String, modifier: Modifier = Modifier) {
     val privacy = LocalPrivate.current
-    val text = if (!privacy) value else Regex("""\S*\d\S*""").replace(value) { "••••" }
+    val text = remember(value, privacy) {
+        if (privacy) androidx.compose.ui.text.AnnotatedString(value).hiddenAmounts().text else value
+    }
     Text(text, modifier.clearAndSetSemantics { contentDescription = value })
 }
 
