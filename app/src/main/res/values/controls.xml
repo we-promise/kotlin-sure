@@ -1,0 +1,7 @@
+<resources>
+    <string name="hide">Hide</string>
+    <string name="show">Show</string>
+    <string name="cancel">Cancel</string>
+    <string name="choose">Choose</string>
+    <string name="search">Search</string>
+</resources>

@@ -43,7 +43,7 @@ fun Setup(model: SureModel) {
                     if (step !in listOf(Step.Launch, Step.Import, Step.Ready)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             IconButton(onClick = model::backSetup, modifier = Modifier.background(Ink.card, CircleShape)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                             }
                             SetupPrivacy(model.reporting)
                         }
@@ -51,7 +51,11 @@ fun Setup(model: SureModel) {
                     when (step) {
                         Step.Launch -> if (model.problem != null) {
                             Notice(model.problem!!, model::restore)
-                            MainButton("Clear saved sign-in") { model.logout() }
+                            var clearing by remember { mutableStateOf(false) }
+                            MainButton(stringResource(R.string.clear_signin), destructive = true) { clearing = true }
+                            if (clearing) Confirm(stringResource(R.string.clear_saved_title),
+                                stringResource(R.string.clear_saved_note), stringResource(R.string.clear_signin),
+                                { clearing = false }) { clearing = false; model.logout() }
                         } else Loading()
                         Step.Choice -> {
                             Spacer(Modifier.weight(1f))
@@ -71,30 +75,30 @@ fun Setup(model: SureModel) {
                         }
                         Step.Address -> {
                             val raw = model.addressText
-                            Title("Where is your Sure server?")
-                            Caption("Use the address you open in your browser. Sure uses HTTPS.")
-                            Field("Server address", raw, keyboard = KeyboardType.Uri, done = {
+                            Title(stringResource(R.string.server_prompt))
+                            Caption(stringResource(R.string.server_help))
+                            Field(stringResource(R.string.server_address), raw, keyboard = KeyboardType.Uri, done = {
                                 if (raw.isNotBlank() && !model.busy) model.probe(raw)
                             }, update = model::editAddress)
                             Feedback(model)
                             Spacer(Modifier.weight(1f))
-                            MainButton("Connect", !model.busy && raw.isNotBlank()) { model.probe(raw) }
+                            MainButton(stringResource(R.string.connect), !model.busy && raw.isNotBlank()) { model.probe(raw) }
                         }
                         Step.Login, Step.Signup, Step.Link -> Credentials(model)
                         Step.Code -> {
                             var code by remember { mutableStateOf("") }
-                            Title("Verification code")
-                            Caption("Enter the code from your authenticator app.")
+                            Title(stringResource(R.string.verification_title))
+                            Caption(stringResource(R.string.verification_help))
                             fun submit() {
                                 if (code.isNotBlank()) {
                                     model.login(code.trim())
                                     code = ""
                                 }
                             }
-                            Field("Code", code, !model.busy, KeyboardType.NumberPassword, done = ::submit) { code = it }
+                            Field(stringResource(R.string.verification_code), code, !model.busy, KeyboardType.NumberPassword, done = ::submit) { code = it }
                             Feedback(model)
                             Spacer(Modifier.weight(1f))
-                            MainButton("Verify", !model.busy && code.isNotBlank(), click = ::submit)
+                            MainButton(stringResource(R.string.verify), !model.busy && code.isNotBlank(), click = ::submit)
                         }
                         Step.Import, Step.Ready -> ImportProgress(model)
                         else -> Unit
@@ -110,7 +114,7 @@ fun Setup(model: SureModel) {
 }
 
 @Composable private fun Feedback(model: SureModel) {
-    if (model.busy) Loading(1, "Connecting")
+    if (model.busy) Loading(1, stringResource(R.string.connecting))
     model.problem?.takeUnless { it == Problem.CodeRequired }?.let {
         Text(it.wording(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.negative)
         ConnectionDetails(model)
@@ -127,14 +131,15 @@ private fun ColumnScope.Credentials(model: SureModel) {
     var last by remember { mutableStateOf(model.link?.last.orEmpty()) }
     var invite by remember { mutableStateOf("") }
     Title(when {
-        joining -> "Create an account"
-        linking -> "Link your account"
-        else -> "Sign in"
+        joining -> stringResource(R.string.new_account)
+        linking -> stringResource(R.string.link_existing)
+        else -> stringResource(R.string.sign_in)
     })
     Text(model.server?.label.orEmpty(), color = Ink.muted)
-    if (linking) Caption("Sign in once to link your existing account to this provider.")
-    Field("Email", model.email, !model.busy, KeyboardType.Email) { model.email = it }
+    if (linking) Caption(stringResource(R.string.link_description))
+    Field(stringResource(R.string.email), model.email, !model.busy, KeyboardType.Email) { model.email = it }
     fun submit() {
+        if (model.busy || model.email.isBlank() || model.password.isEmpty()) return
         when {
             joining -> model.signUp(first.ifBlank { null }, last.ifBlank { null }, invite.ifBlank { null })
             linking -> model.linkAccount()
@@ -142,43 +147,43 @@ private fun ColumnScope.Credentials(model: SureModel) {
         }
     }
     key(options, keyInput) {
-        Field("Password", model.password, !model.busy, secret = true, done = if (joining) null else ::submit) {
+        Field(stringResource(R.string.password), model.password, !model.busy, secret = true, done = if (joining) null else ::submit) {
             model.password = it
         }
     }
-    if (joining) Caption("Use at least eight characters with upper and lower case, a number and a symbol.")
+    if (joining) Caption(stringResource(R.string.password_help))
     if (joining || model.link?.allowCreation == true) {
-        Field("First name", first, !model.busy) { first = it }
-        Field("Last name", last, !model.busy) { last = it }
-        if (joining) Field("Invitation code (optional)", invite, !model.busy) { invite = it }
+        Field(stringResource(R.string.first_name), first, !model.busy) { first = it }
+        Field(stringResource(R.string.last_name), last, !model.busy) { last = it }
+        if (joining) Field(stringResource(R.string.invite_code), invite, !model.busy) { invite = it }
     }
     Feedback(model)
     Spacer(Modifier.weight(1f))
-    MainButton(if (joining) "Create account" else if (linking) "Link account" else "Sign in",
+    MainButton(if (joining) stringResource(R.string.create_account) else if (linking) stringResource(R.string.link_account) else stringResource(R.string.sign_in),
         !model.busy && model.email.isNotBlank() && model.password.isNotEmpty(), click = ::submit)
     if (!joining && !linking) {
         TextButton(onClick = { options = true }, modifier = Modifier.fillMaxWidth(), enabled = !model.busy) {
-            Text("More options")
+            Text(stringResource(R.string.more_options))
         }
     }
     if (model.link?.allowCreation == true) {
         TextButton(onClick = { model.createLinked(first.ifBlank { null }, last.ifBlank { null }) },
-            modifier = Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Create a new account instead") }
+            modifier = Modifier.fillMaxWidth(), enabled = !model.busy) { Text(stringResource(R.string.create_instead)) }
     }
-    if (options) Sheet("Sign-in options", { options = false }) {
+    if (options) Sheet(stringResource(R.string.login_options), { options = false }) {
         model.providers.forEach { provider ->
             MenuRow(provider.label) { options = false; model.provider(provider) }
         }
-        MenuRow("Sign in with a passkey", "Continue in your browser") { options = false; model.passkey() }
-        MenuRow("Use an API key") { options = false; keyInput = true }
-        MenuRow("Create an account") { options = false; model.go(Step.Signup) }
+        MenuRow(stringResource(R.string.passkey), stringResource(R.string.continue_browser)) { options = false; model.passkey() }
+        MenuRow(stringResource(R.string.api_key_option)) { options = false; keyInput = true }
+        MenuRow(stringResource(R.string.new_account)) { options = false; model.go(Step.Signup) }
     }
     if (keyInput) {
         var apiKey by remember { mutableStateOf("") }
-        Sheet("API key", { keyInput = false }) {
-            Caption("Use a read/write key from " + model.server?.label.orEmpty())
-            Field("API key", apiKey, secret = true) { apiKey = it }
-            MainButton("Connect", apiKey.isNotBlank()) { keyInput = false; model.key(apiKey) }
+        Sheet(stringResource(R.string.api_key), { keyInput = false }) {
+            Caption(stringResource(R.string.api_key_help, model.server?.label.orEmpty()))
+            Field(stringResource(R.string.api_key), apiKey, secret = true) { apiKey = it }
+            MainButton(stringResource(R.string.connect), apiKey.isNotBlank()) { keyInput = false; model.key(apiKey) }
         }
     }
 }
@@ -192,22 +197,24 @@ private fun ColumnScope.ImportProgress(model: SureModel) {
         Icon(Icons.Default.Check, null, Modifier.size(54.dp).background(Ink.accent, CircleShape).padding(10.dp),
             tint = Color.White)
     }
-    Title(if (!ready) "Bringing your money together" else if (failed) "Some data needs another try" else "You’re ready")
+    Title(if (!ready) stringResource(R.string.bringing_together) else if (failed) stringResource(R.string.data_needs_retry) else stringResource(R.string.ready))
     Panel {
-        fun count(size: Int?, error: Problem?) = size?.toString() ?: if (error != null) "Unavailable" else "Loading"
-        Fact("Accounts", count(model.accounts.value?.size, model.accounts.failure))
-        Fact("Transactions", model.importTotal?.toString() ?: when {
-            model.activity.failure != null -> "Unavailable"
-            ready -> "Connected"
-            else -> "Loading"
+        val unavailable = stringResource(R.string.unavailable)
+        val loading = stringResource(R.string.loading)
+        fun count(size: Int?, error: Problem?) = size?.toString() ?: if (error != null) unavailable else loading
+        Fact(stringResource(R.string.accounts), count(model.accounts.value?.size, model.accounts.failure))
+        Fact(stringResource(R.string.transactions), model.importTotal?.toString() ?: when {
+            model.activity.failure != null -> stringResource(R.string.unavailable)
+            ready -> stringResource(R.string.connected)
+            else -> stringResource(R.string.loading)
         })
-        Fact("Budget categories", count(if (model.budget.data == null) null else model.budget.value?.categories?.size ?: 0,
+        Fact(stringResource(R.string.budget_categories), count(if (model.budget.data == null) null else model.budget.value?.categories?.size ?: 0,
             model.budget.failure))
     }
     if (!ready) Loading(1)
     Spacer(Modifier.weight(1f))
     if (ready) {
-        MainButton("Open Sure") { model.go(Step.Connected) }
-        if (failed) TextButton(onClick = model::refresh, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
+        MainButton(stringResource(R.string.open_sure)) { model.go(Step.Connected) }
+        if (failed) TextButton(onClick = model::refresh, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.try_again)) }
     }
 }

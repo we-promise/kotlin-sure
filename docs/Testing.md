@@ -15,7 +15,7 @@ Core tests run without Android. The transport suite starts a loopback HTTPS serv
 
 ## Instrumented checks
 
-Start a disposable phone or tablet emulator and a separate Wear OS emulator. Use English (United States) for the text assertions. Run `adb devices` to get their serial numbers. In these examples replace the values of `PHONE` and `WATCH` with the corresponding serials.
+Start a disposable phone or tablet emulator and a separate Wear OS emulator. Use English (United States) for the text assertions. A separate test supplies Spanish resources to verify setup, validation and login choices. Run `adb devices` to get their serial numbers. In these examples replace the values of `PHONE` and `WATCH` with the corresponding serials.
 
 ```sh
 PHONE=emulator-5554

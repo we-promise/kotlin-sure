@@ -33,7 +33,7 @@ Screens below are from Android emulators using fictional records.
 - **Wallet and local-only mode** remain unavailable. Swift’s standalone Wallet entry is held back too. Android has no FinanceKit account reader or publisher. A separate data source, consent and backend contract would need a product decision. There is no manually entered local ledger.
 - **Push** remains off. The [pinned push subscription contract](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml#L598) accepts iOS. The app does not fabricate a platform value or register an Android token.
 - **Telemetry** stays off in the default builds. [Debug reporting](Reporting.md) supports explicit usage events and filtered diagnostics. Live ingestion and distribution disclosures remain unverified.
-- **Localization and release readiness** are partial. The introduction and Wear OS prompts include Spanish. The connected UI is primarily English. The test plan covers emulators and offline fixtures. Live SSO, hardware-backed passkeys, on-device generation, cross-device delivery and a production release remain separate checks.
+- **Localization and release readiness** are partial. The introduction, setup, error messages and Wear OS prompts include Spanish. The connected UI is primarily English. The test plan covers emulators and offline fixtures. Live SSO, hardware-backed passkeys, on-device generation, cross-device delivery and a production release remain separate checks.
 
 ## Changes after the Swift rebuild
 

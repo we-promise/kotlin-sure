@@ -1,0 +1,34 @@
+<resources>
+    <string name="problem_address">Enter an HTTPS server address without credentials, a query or a fragment.</string>
+    <string name="problem_paused">Sync is paused. This build can connect only to the demo.</string>
+    <string name="problem_offline">Sure is offline. Check your connection and try again.</string>
+    <string name="problem_timeout">The server took too long to answer.</string>
+    <string name="problem_dns">That server name couldn’t be found.</string>
+    <string name="problem_refused">The server refused the connection. Check its address and port.</string>
+    <string name="problem_certificate">The secure connection failed. Check the server certificate.</string>
+    <string name="problem_gateway">A sign-in gateway is blocking the app. Check your server’s proxy settings.</string>
+    <string name="problem_moved">The server moved to another address. Confirm its address before signing in.</string>
+    <string name="problem_sign_in">Sure didn’t accept these credentials. Sign in again.</string>
+    <string name="problem_code_required">Enter the latest verification code from your authenticator.</string>
+    <string name="problem_scope">This sign-in doesn’t have permission for that action.</string>
+    <string name="problem_preview">Turn on Preview Features in Sure to see insights.</string>
+    <string name="problem_unavailable">This feature isn’t available here.</string>
+    <string name="problem_invalid_input">Check the details and try again.</string>
+    <string name="problem_conflict">Sure can’t make this change yet. Refresh and try again.</string>
+    <string name="problem_rate_limited">Too many requests. Try again later.</string>
+    <string name="problem_server">Sure couldn’t complete the request. Try again later.</string>
+    <string name="problem_malformed">Sure sent an unexpected response. Check the server version.</string>
+    <string name="problem_storage">The app couldn’t read or save private data on this device.</string>
+    <string name="problem_pending">Still processing. Refresh to check progress.</string>
+    <string name="problem_too_large">This file or response is too large.</string>
+    <string name="problem_invalid_code">That code wasn’t accepted. Enter a new code from your authenticator.</string>
+    <string name="problem_invalid_email">Enter a complete email address.</string>
+    <string name="problem_password_length">Use at least eight characters in your password.</string>
+    <string name="problem_password_case">Include an uppercase and a lowercase letter.</string>
+    <string name="problem_password_number">Include a number in your password.</string>
+    <string name="problem_password_symbol">Include a symbol such as ! or # in your password.</string>
+    <string name="problem_invite_required">This server requires a valid invitation code.</string>
+    <string name="problem_browser">Couldn’t finish browser sign-in. Try again.</string>
+    <string name="problem_account_link">This server can’t link an account that needs a verification code.</string>
+    <string name="problem_stale_session">The connection changed. Open this screen again.</string>
+</resources>

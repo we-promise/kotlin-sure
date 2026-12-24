@@ -10,6 +10,10 @@ import am.sure.insights.ui.*
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.*
@@ -42,7 +46,7 @@ class SureUiTest {
     private val watchPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
     @Volatile private var entitled = true
 
-    private fun launch(expected: String = "Get started", reporting: Reporting = Reporting(storage)) {
+    private fun launch(expected: String = "Get started", reporting: Reporting = Reporting(storage), spanish: Boolean = false) {
         val connection = Connection(storage, BackendAccess { entitled }, "test", "test", clock, { UUID.randomUUID().toString() }, server)
         val assistant = DeviceAssistant { _, _, facts ->
             if ("Net worth" !in facts) throw Failure(Problem.Unavailable)
@@ -58,7 +62,18 @@ class SureUiTest {
                 initializer { SureModel(connection, local, browser, storage, clock, AndroidDocuments(host.contentResolver), icons, watch, reporting) }
             })[SureModel::class.java]
         }
-        ui.setContent { SureTheme { SureApp(model) } }
+        val base = ui.activity
+        val context = if (spanish) base.createConfigurationContext(
+            android.content.res.Configuration(base.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag("es-ES"))
+            }
+        ) else base
+        ui.setContent {
+            CompositionLocalProvider(LocalContext provides context, LocalResources provides context.resources,
+                LocalConfiguration provides context.resources.configuration) {
+                SureTheme { SureApp(model) }
+            }
+        }
         await(expected)
     }
 
@@ -276,6 +291,23 @@ class SureUiTest {
             vault.replace(key, null)
         }
         assertNull(vault.read(key))
+    }
+
+    @Test fun spanishSetupIncludesValidationAndSignInOptions() {
+        launch(expected = "Empezar", spanish = true)
+        tap("Empezar")
+        tap("Mi servidor de Sure")
+        field("Dirección del servidor", "http://example.invalid")
+        tap("Conectar")
+        await("Introduce una dirección HTTPS sin credenciales, parámetros de consulta ni fragmentos.")
+        assertTrue(server.requests.isEmpty())
+        field("Dirección del servidor", "private.example")
+        tap("Conectar")
+        await("Correo electrónico")
+        await("Contraseña")
+        tap("Más opciones")
+        await("Usar una clave de API")
+        await("Usar una llave de acceso")
     }
 
     @Test fun failureDetailsArePreviewedAndEditingDismissesThem() {

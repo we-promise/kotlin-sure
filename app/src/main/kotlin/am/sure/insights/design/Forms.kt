@@ -1,5 +1,7 @@
 package am.sure.insights.design
 
+import androidx.compose.ui.res.stringResource
+import am.sure.insights.R
 import am.sure.core.api.Failure
 import am.sure.core.api.Problem
 import androidx.compose.foundation.layout.*
@@ -41,7 +43,7 @@ fun Field(
         ),
         keyboardActions = KeyboardActions(onDone = { if (enabled) done?.invoke() }),
         trailingIcon = if (secret) ({ TextButton(onClick = { revealed = !revealed }) {
-            Text(if (revealed) "Hide" else "Show", style = MaterialTheme.typography.labelMedium)
+            Text(if (revealed) stringResource(R.string.hide) else stringResource(R.string.show), style = MaterialTheme.typography.labelMedium)
         } }) else null)
 }
 
@@ -65,7 +67,7 @@ fun DateField(label: String, value: LocalDate, enabled: Boolean = true, change: 
                     picking = false
                 }) { Text("Done") }
             },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ picking = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(picker) }
     }
 }
@@ -100,11 +102,11 @@ fun <T> Picker(
     onClear: () -> Unit = {}, choose: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    MenuRow(title, selected.ifBlank { "Choose" }) { open = true }
+    MenuRow(title, selected.ifBlank { stringResource(R.string.choose) }) { open = true }
     if (open) {
         var query by remember { mutableStateOf("") }
         Sheet(title, { open = false }) {
-            if (options.size > 8) Field("Search", query) { query = it }
+            if (options.size > 8) Field(stringResource(R.string.search), query) { query = it }
             if (clear != null) TextButton(onClick = { onClear(); open = false }) { Text(clear) }
             val visible = options.filter { label(it).contains(query, ignoreCase = true) }
             if (visible.isEmpty()) Caption("No matches")

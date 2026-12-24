@@ -1,38 +1,41 @@
 package am.sure.insights.design
 
+import androidx.compose.ui.res.stringResource
+import am.sure.insights.R
 import am.sure.core.api.Problem
 
+@androidx.compose.runtime.Composable
 fun Problem.wording(): String = when (this) {
-    Problem.Address -> "Enter an HTTPS server address without credentials, a query or a fragment."
-    Problem.Paused -> "Sync is paused. This build can connect only to the demo."
-    Problem.Offline -> "Sure is offline. Check your connection and try again."
-    Problem.Timeout -> "The server took too long to answer."
-    Problem.Dns -> "That server name couldn’t be found."
-    Problem.Refused -> "The server refused the connection. Check its address and port."
-    Problem.Certificate -> "The secure connection failed. Check the server certificate."
-    Problem.Gateway -> "A sign-in gateway is blocking the app. Check your server’s proxy settings."
-    Problem.Moved -> "The server moved to another address. Confirm its address before signing in."
-    Problem.SignIn -> "Sure didn’t accept these credentials. Sign in again."
-    Problem.CodeRequired -> "Enter the latest verification code from your authenticator."
-    Problem.Scope -> "This sign-in doesn’t have permission for that action."
-    Problem.Preview -> "Turn on Preview Features in Sure to see insights."
-    Problem.Unavailable -> "This feature isn’t available here."
-    Problem.InvalidInput -> "Check the details and try again."
-    Problem.Conflict -> "Sure can’t make this change yet. Refresh and try again."
-    Problem.RateLimited -> "Too many requests. Try again later."
-    Problem.Server -> "Sure couldn’t complete the request. Try again later."
-    Problem.Malformed -> "Sure sent an unexpected response. Check the server version."
-    Problem.Storage -> "The app couldn’t read or save private data on this device."
-    Problem.Pending -> "Still processing. Refresh to check progress."
-    Problem.TooLarge -> "This file or response is too large."
-    Problem.InvalidCode -> "That code wasn’t accepted. Enter a new code from your authenticator."
-    Problem.InvalidEmail -> "Enter a complete email address."
-    Problem.PasswordLength -> "Use at least eight characters in your password."
-    Problem.PasswordCase -> "Include an uppercase and a lowercase letter."
-    Problem.PasswordNumber -> "Include a number in your password."
-    Problem.PasswordSymbol -> "Include a symbol such as ! or # in your password."
-    Problem.InviteRequired -> "This server requires a valid invitation code."
-    Problem.Browser -> "Couldn’t finish browser sign-in. Try again."
-    Problem.AccountLink -> "This server can’t link an account that needs a verification code."
-    Problem.StaleSession -> "The connection changed. Open this screen again."
+    Problem.Address -> stringResource(R.string.problem_address)
+    Problem.Paused -> stringResource(R.string.problem_paused)
+    Problem.Offline -> stringResource(R.string.problem_offline)
+    Problem.Timeout -> stringResource(R.string.problem_timeout)
+    Problem.Dns -> stringResource(R.string.problem_dns)
+    Problem.Refused -> stringResource(R.string.problem_refused)
+    Problem.Certificate -> stringResource(R.string.problem_certificate)
+    Problem.Gateway -> stringResource(R.string.problem_gateway)
+    Problem.Moved -> stringResource(R.string.problem_moved)
+    Problem.SignIn -> stringResource(R.string.problem_sign_in)
+    Problem.CodeRequired -> stringResource(R.string.problem_code_required)
+    Problem.Scope -> stringResource(R.string.problem_scope)
+    Problem.Preview -> stringResource(R.string.problem_preview)
+    Problem.Unavailable -> stringResource(R.string.problem_unavailable)
+    Problem.InvalidInput -> stringResource(R.string.problem_invalid_input)
+    Problem.Conflict -> stringResource(R.string.problem_conflict)
+    Problem.RateLimited -> stringResource(R.string.problem_rate_limited)
+    Problem.Server -> stringResource(R.string.problem_server)
+    Problem.Malformed -> stringResource(R.string.problem_malformed)
+    Problem.Storage -> stringResource(R.string.problem_storage)
+    Problem.Pending -> stringResource(R.string.problem_pending)
+    Problem.TooLarge -> stringResource(R.string.problem_too_large)
+    Problem.InvalidCode -> stringResource(R.string.problem_invalid_code)
+    Problem.InvalidEmail -> stringResource(R.string.problem_invalid_email)
+    Problem.PasswordLength -> stringResource(R.string.problem_password_length)
+    Problem.PasswordCase -> stringResource(R.string.problem_password_case)
+    Problem.PasswordNumber -> stringResource(R.string.problem_password_number)
+    Problem.PasswordSymbol -> stringResource(R.string.problem_password_symbol)
+    Problem.InviteRequired -> stringResource(R.string.problem_invite_required)
+    Problem.Browser -> stringResource(R.string.problem_browser)
+    Problem.AccountLink -> stringResource(R.string.problem_account_link)
+    Problem.StaleSession -> stringResource(R.string.problem_stale_session)
 }

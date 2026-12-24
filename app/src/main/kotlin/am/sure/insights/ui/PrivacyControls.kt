@@ -1,5 +1,7 @@
 package am.sure.insights.ui
 
+import androidx.compose.ui.res.stringResource
+import am.sure.insights.R
 import am.sure.core.domain.Transaction
 import am.sure.core.reporting.*
 import am.sure.insights.design.*
@@ -12,27 +14,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 internal fun PrivacyControls(reporting: Reporting) {
     val preferences by reporting.state.collectAsStateWithLifecycle()
     Panel {
-        if (reporting.usageAvailable) SwitchLine("Usage analytics", preferences.usage, change = reporting::enableUsage)
-        else Fact("Usage analytics", "Off")
-        if (reporting.diagnosticsAvailable) SwitchLine("Crash reports", preferences.diagnostics, change = reporting::enableDiagnostics)
-        else Fact("Crash reports", "Off")
+        if (reporting.usageAvailable) SwitchLine(stringResource(R.string.usage_analytics), preferences.usage, change = reporting::enableUsage)
+        else Fact(stringResource(R.string.usage_analytics), stringResource(R.string.reports_off))
+        if (reporting.diagnosticsAvailable) SwitchLine(stringResource(R.string.crash_reports), preferences.diagnostics, change = reporting::enableDiagnostics)
+        else Fact(stringResource(R.string.crash_reports), stringResource(R.string.reports_off))
     }
-    if (preferences.failed) Caption("A privacy preference could not be applied. Check it again before continuing.")
-    if (reporting.usageAvailable) Caption("PostHog receives anonymous screen names, server checks and sign-in outcomes. This app sends no account names, addresses or amounts.")
-    if (reporting.diagnosticsAvailable) Caption("Sentry receives the app version, app code locations for crashes and fixed error categories. Screens, prompts and server responses are excluded.")
+    if (preferences.failed) Caption(stringResource(R.string.privacy_issue))
+    if (reporting.usageAvailable) Caption(stringResource(R.string.usage_disclosure))
+    if (reporting.diagnosticsAvailable) Caption(stringResource(R.string.diagnostic_disclosure))
     if (reporting.usageAvailable || reporting.diagnosticsAvailable)
-        Caption("Turning a service off stops future collection. It cannot remove reports already sent.")
-    else Caption("Sure’s usage analytics and crash reporting are off.")
+        Caption(stringResource(R.string.privacy_disable))
+    else Caption(stringResource(R.string.reporting_off))
 }
 
 @Composable
 internal fun SetupPrivacy(reporting: Reporting) {
     var open by remember { mutableStateOf(false) }
-    TextButton({ open = true }) { Text("Privacy") }
-    if (open) Sheet("Privacy", { open = false }) {
+    TextButton({ open = true }) { Text(stringResource(R.string.privacy)) }
+    if (open) Sheet(stringResource(R.string.privacy), { open = false }) {
         PrivacyControls(reporting)
-        Caption("Your credentials, saved chats and downloads are encrypted on this device.")
-        MainButton("Done") { open = false }
+        Caption(stringResource(R.string.on_device_privacy))
+        MainButton(stringResource(R.string.done)) { open = false }
     }
 }
 

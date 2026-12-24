@@ -1,0 +1,34 @@
+<resources>
+    <string name="problem_address">Introduce una dirección HTTPS sin credenciales, parámetros de consulta ni fragmentos.</string>
+    <string name="problem_paused">La sincronización está en pausa. Esta versión solo permite usar la demo.</string>
+    <string name="problem_offline">Sure no tiene conexión. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="problem_timeout">El servidor ha tardado demasiado en responder.</string>
+    <string name="problem_dns">No se ha encontrado el nombre del servidor.</string>
+    <string name="problem_refused">El servidor ha rechazado la conexión. Comprueba la dirección y el puerto.</string>
+    <string name="problem_certificate">Ha fallado la conexión segura. Comprueba el certificado del servidor.</string>
+    <string name="problem_gateway">Un portal de acceso bloquea la aplicación. Revisa la configuración del proxy de tu servidor.</string>
+    <string name="problem_moved">El servidor ha cambiado de dirección. Confírmala antes de iniciar sesión.</string>
+    <string name="problem_sign_in">Sure no ha aceptado tus credenciales. Vuelve a iniciar sesión.</string>
+    <string name="problem_code_required">Introduce el último código de verificación de tu aplicación de autenticación.</string>
+    <string name="problem_scope">Tus credenciales no dan permiso para realizar esta acción.</string>
+    <string name="problem_preview">Activa las funciones en vista previa en Sure para ver los informes.</string>
+    <string name="problem_unavailable">Esta función no está disponible aquí.</string>
+    <string name="problem_invalid_input">Comprueba los datos e inténtalo de nuevo.</string>
+    <string name="problem_conflict">Sure aún no puede realizar este cambio. Actualiza los datos e inténtalo de nuevo.</string>
+    <string name="problem_rate_limited">Hay demasiadas solicitudes. Inténtalo más tarde.</string>
+    <string name="problem_server">Sure no ha podido completar la solicitud. Inténtalo más tarde.</string>
+    <string name="problem_malformed">Sure ha enviado una respuesta inesperada. Comprueba la versión del servidor.</string>
+    <string name="problem_storage">La aplicación no ha podido leer o guardar datos privados en este dispositivo.</string>
+    <string name="problem_pending">La operación sigue en curso. Actualiza para ver el progreso.</string>
+    <string name="problem_too_large">El archivo o la respuesta es demasiado grande.</string>
+    <string name="problem_invalid_code">No se ha aceptado el código. Introduce un código nuevo de tu aplicación de autenticación.</string>
+    <string name="problem_invalid_email">Introduce una dirección de correo electrónico completa.</string>
+    <string name="problem_password_length">Usa al menos ocho caracteres en tu contraseña.</string>
+    <string name="problem_password_case">Incluye una letra mayúscula y una minúscula.</string>
+    <string name="problem_password_number">Incluye un número en tu contraseña.</string>
+    <string name="problem_password_symbol">Incluye un símbolo como ! o # en tu contraseña.</string>
+    <string name="problem_invite_required">Este servidor requiere un código de invitación válido.</string>
+    <string name="problem_browser">No se ha completado el inicio de sesión en el navegador. Inténtalo de nuevo.</string>
+    <string name="problem_account_link">Este servidor no puede vincular una cuenta que requiere un código de verificación.</string>
+    <string name="problem_stale_session">La conexión ha cambiado. Vuelve a abrir esta pantalla.</string>
+</resources>

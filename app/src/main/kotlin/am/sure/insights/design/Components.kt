@@ -1,5 +1,7 @@
 package am.sure.insights.design
 
+import androidx.compose.ui.res.stringResource
+import am.sure.insights.R
 import am.sure.core.api.Problem
 import am.sure.core.domain.Money
 import android.os.Build
@@ -98,7 +100,7 @@ fun Header(title: String, back: (() -> Unit)? = null, actions: @Composable RowSc
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
         .padding(start = if (back == null) 16.dp else 2.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        back?.let { Action("Back", Icons.AutoMirrored.Filled.ArrowBack, click = it) }
+        back?.let { Action(stringResource(R.string.back), Icons.AutoMirrored.Filled.ArrowBack, click = it) }
         TitledActions(Modifier.weight(1f), title = {
             Text(title, Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = if (back == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall)
@@ -206,7 +208,7 @@ fun Pace(value: BigDecimal, limit: BigDecimal) {
 }
 
 @Composable
-fun Loading(lines: Int = 3, label: String = "Loading") {
+fun Loading(lines: Int = 3, label: String = stringResource(R.string.loading)) {
     val animation = rememberInfiniteTransition(label)
     val shimmer by animation.animateFloat(.45f, .92f,
         infiniteRepeatable(tween(900), RepeatMode.Reverse), label = label)
@@ -223,20 +225,15 @@ fun Loading(lines: Int = 3, label: String = "Loading") {
 fun Notice(problem: Problem, retry: (() -> Unit)? = null) {
     Panel {
         Text(problem.wording(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.muted)
-        if (retry != null) TextButton(onClick = retry) { Text("Try again") }
+        if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.try_again)) }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Confirm(title: String, body: String, action: String, cancel: () -> Unit, confirm: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = cancel, containerColor = Ink.card) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Heading(title)
-            Text(body, color = Ink.muted)
-            MainButton(action, destructive = true, click = confirm)
-            TextButton(onClick = cancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
-        }
+    Sheet(title, cancel) {
+        Text(body, color = Ink.muted)
+        MainButton(action, destructive = true, click = confirm)
+        TextButton(onClick = cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
     }
 }
