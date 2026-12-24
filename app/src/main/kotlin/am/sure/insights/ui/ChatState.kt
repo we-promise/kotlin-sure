@@ -170,7 +170,7 @@ internal fun SureModel.localContext() = buildString {
         item.available?.let { appendLine("Available ${amount(it)}") }
     }
     recent.data?.let {
-        appendLine("Up to 12 recent transactions downloaded at ${it.fetchedAt}:")
+        appendLine("Up to 12 transactions covering ${it.coverage?.start} to ${it.coverage?.end}, downloaded at ${it.fetchedAt}.")
         it.value.take(12).forEach { row ->
             appendLine("${row.date} ${row.nature} ${row.name.take(50)} ${amount(row.money)}")
         }

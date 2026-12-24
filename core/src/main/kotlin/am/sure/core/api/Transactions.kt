@@ -29,9 +29,34 @@ class Transactions internal constructor(private val auth: Authorized) {
         return result.pagination.total_count
     }
 
-    suspend fun history(filter: History = History()): Read<List<Transaction>> {
+    /** Display-only fallback. Bill matching and other calculations always request exact history. */
+    suspend fun window(filter: History): Read<List<Transaction>> {
+        val start = filter.start ?: throw Failure(Problem.InvalidInput)
+        val end = filter.end ?: throw Failure(Problem.InvalidInput)
+        val span = end.toEpochDay() - start.toEpochDay()
+        validInput(span in listOf(6L, 30L) && filter.accounts.size <= 1 &&
+            filter == History(start, end, filter.accounts))
+        val reference = "transactions/latest/$span/" + (filter.accounts.singleOrNull()?.uuid() ?: "all")
+        return try {
+            history(filter, reference to end.toString())
+        } catch (error: Failure) {
+            if (!error.problem.permitsOfflineRead) throw error
+            val last = auth.downloads.preview<String>(reference)?.value?.date() ?: throw error
+            if (last >= end) throw error
+            val prior = filter.copy(start = last.minusDays(span), end = last)
+            val preview = auth.downloads.preview<List<Transaction>>(key(prior)) ?: throw error
+            preview.copy(fallback = error.problem, coverage = prior)
+        }
+    }
+
+    private fun key(filter: History) =
+        "transactions/" + auth.server.url("transactions", filter.query()).encodedQuery.orEmpty()
+
+    suspend fun history(filter: History = History()): Read<List<Transaction>> = history(filter, null)
+
+    private suspend fun history(filter: History, reference: Pair<String, String>?): Read<List<Transaction>> {
         val parameters = filter.query()
-        return auth.downloads.read("transactions/" + auth.server.url("transactions", parameters).encodedQuery.orEmpty()) {
+        return auth.downloads.read(key(filter), reference) {
             pages<TransactionDTO>(id = { it.id }) { page ->
                 val result = decode<TransactionPage>(auth.request("transactions", query = pageQuery(page) + parameters))
                 result.transactions to result.pagination
@@ -40,7 +65,7 @@ class Transactions internal constructor(private val auth: Authorized) {
                 requireData(filter.start == null || it.date >= filter.start)
                 requireData(filter.end == null || it.date <= filter.end)
             }.sortedWith(compareByDescending<Transaction> { it.date }.thenBy { it.id })
-        }
+        }.copy(coverage = filter)
     }
 
     /** At most one catalog load per session at a time, including concurrent detail and list menus. */

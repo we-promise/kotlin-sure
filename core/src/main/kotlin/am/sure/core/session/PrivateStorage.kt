@@ -4,6 +4,7 @@ import am.sure.core.api.Failure
 import am.sure.core.api.Problem
 import am.sure.core.api.decode
 import am.sure.core.api.wire
+import am.sure.core.domain.History
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -19,7 +20,11 @@ interface PrivateStorage {
     fun clearDownloads(groups: Set<String> = emptySet())
 }
 
-data class Read<T>(val value: T, val fetchedAt: Instant, val fallback: Problem? = null)
+data class Read<T>(
+    val value: T, val fetchedAt: Instant, val fallback: Problem? = null,
+    /** Actual transaction dates, including an older display-only preview when the window has rolled. */
+    val coverage: History? = null,
+)
 
 @Serializable
 internal class Download<T>(val revision: Int, val time: Long, val value: T)
@@ -33,6 +38,9 @@ internal class Downloads(
 ) {
     // Writes that finish while an older read is in flight must win over that read.
     private var generation = 0L
+    // A disk cleanup error must not turn a confirmed write into a request to resubmit it.
+    private val unavailable = mutableSetOf<String>()
+    private fun blocked(key: String) = "*" in unavailable || key.substringBefore('/') in unavailable
     private val revisions = mutableMapOf<String, Long>()
     private fun revision(key: String) = generation to (revisions[key.substringBefore('/')] ?: 0L)
     private fun advance(group: String) { revisions[group] = (revisions[group] ?: 0L) + 1 }
@@ -43,7 +51,13 @@ internal class Downloads(
     suspend fun invalidate(vararg groups: String) = lock.withLock {
         current()
         if (groups.isEmpty()) generation++ else groups.forEach(::advance)
-        storage.clearDownloads(groups.toSet())
+        try {
+            storage.clearDownloads(groups.toSet())
+            if (groups.isEmpty()) unavailable.clear() else unavailable.removeAll(groups.toSet())
+        } catch (error: Failure) {
+            if (error.problem != Problem.Storage) throw error
+            if (groups.isEmpty()) unavailable.add("*") else unavailable.addAll(groups)
+        }
     }
 
     /** Keep the download's age. A confirmed change does not refresh unrelated records. */
@@ -58,11 +72,21 @@ internal class Downloads(
             val update = Download(1, prior.time, change(prior.value))
             storage.replace(file, wire.encodeToString(update).encodeToByteArray())
         } catch (_: Failure) {
-            storage.replace(file, null)
+            try { storage.replace(file, null) } catch (_: Failure) { unavailable.add(key.substringBefore('/')) }
         }
     }
 
-    suspend inline fun <reified T> read(key: String, crossinline load: suspend () -> T): Read<T> {
+    suspend inline fun <reified T> preview(key: String): Read<T>? = lock.withLock {
+        current()
+        if (blocked(key)) return@withLock null
+        val data = storage.read("cache/$sessionId/$key") ?: return@withLock null
+        val saved = decode<Download<T>>(data.decodeToString())
+        if (saved.revision == 1) Read(saved.value, Instant.ofEpochMilli(saved.time)) else null
+    }
+
+    suspend inline fun <reified T> read(
+        key: String, reference: Pair<String, String>? = null, crossinline load: suspend () -> T,
+    ): Read<T> {
         val file = "cache/$sessionId/$key"
         val started = lock.withLock { current(); revision(key) }
         val live = try {
@@ -72,7 +96,7 @@ internal class Downloads(
             currentCoroutineContext().ensureActive()
             return lock.withLock {
                 current()
-                if (started != revision(key)) throw failure
+                if (started != revision(key) || blocked(key)) throw failure
                 val data = storage.read(file) ?: throw failure
                 val saved = decode<Download<T>>(data.decodeToString())
                 if (saved.revision != 1) throw failure
@@ -87,6 +111,10 @@ internal class Downloads(
                 val data = wire.encodeToString(Download(1, now.toEpochMilli(), live))
                 try {
                     storage.replace(file, data.encodeToByteArray())
+                    if (reference != null) {
+                        val marker = Download(1, now.toEpochMilli(), reference.second)
+                        storage.replace("cache/$sessionId/${reference.first}", wire.encodeToString(marker).encodeToByteArray())
+                    }
                 } catch (error: Failure) {
                     if (error.problem != Problem.Storage) throw error
                 }

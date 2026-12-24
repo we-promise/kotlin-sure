@@ -72,9 +72,13 @@ fun ActivityList(model: SureModel, client: SureClient, history: Screen.HistoryLi
             val selected = matches.firstOrNull { it.id == picked?.id } ?: matches.firstOrNull()
             val split = LocalWide.current && selected != null
             val days = if (history != null && account == null) 7 else 31
+            val coverage = resource.data?.coverage
+            val interval = if (coverage?.end != null && coverage.end != model.today) {
+                coverage.start?.shortDate().orEmpty() + " – " + coverage.end?.shortDate().orEmpty()
+            } else "Last $days days"
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f)) {
-                    Caption("Last $days days · ${matches.size}" + (filters.type?.let { " · ${it.name}" } ?: ""),
+                    Caption("$interval · ${matches.size}" + (filters.type?.let { " · ${it.name}" } ?: ""),
                         Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
                     if (matches.isEmpty()) Caption(if (transactions.isEmpty()) "No transactions in this period." else "No matches.",
                         Modifier.padding(16.dp))

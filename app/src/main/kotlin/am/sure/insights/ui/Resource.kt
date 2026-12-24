@@ -17,10 +17,20 @@ class Resource<T> {
     var failure by mutableStateOf<Problem?>(null)
         private set
     private var generation = 0
+    var preview by mutableStateOf(false)
+        private set
+
+    fun seed(value: Read<T>) {
+        if (data == null && !loading && failure == null) {
+            data = value
+            preview = true
+        }
+    }
 
     fun clear() {
         generation++
         data = null
+        preview = false
         loading = false
         failure = null
     }
@@ -28,6 +38,7 @@ class Resource<T> {
     fun copyFrom(other: Resource<T>) {
         generation++
         data = other.data
+        preview = other.preview
         loading = false
         failure = other.failure
     }
@@ -44,9 +55,16 @@ class Resource<T> {
         failure = null
         try {
             val result = withContext(Dispatchers.IO) { request() }
-            if (generation == ticket) data = result
+            if (generation == ticket) {
+                data = result
+                preview = false
+            }
         } catch (error: Failure) {
-            if (generation == ticket) failure = error.problem
+            if (generation == ticket) {
+                if (preview && !error.problem.permitsOfflineRead) data = null
+                preview = false
+                failure = error.problem
+            }
         } finally {
             if (generation == ticket) loading = false
         }

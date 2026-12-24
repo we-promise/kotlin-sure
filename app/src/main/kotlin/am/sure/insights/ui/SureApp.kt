@@ -1,13 +1,11 @@
 package am.sure.insights.ui
 
-import am.sure.core.api.Problem
 import am.sure.insights.R
 import am.sure.insights.design.*
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,9 +15,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @Composable
 fun SureApp(model: SureModel) {
@@ -96,40 +91,6 @@ private fun BottomNavigation(model: SureModel) {
                     selectedIconColor = Ink.text, selectedTextColor = Ink.text, unselectedIconColor = Ink.muted,
                     unselectedTextColor = Ink.muted))
         }
-    }
-}
-
-@Composable
-private fun SyncAccessory(model: SureModel) {
-    val states = model.resources
-    val reasons = states.mapNotNull { it.failure ?: it.data?.fallback }
-        .filterNot { it == Problem.Preview || it == Problem.Unavailable }
-    val reason = when {
-        Problem.SignIn in reasons -> Problem.SignIn
-        Problem.Paused in reasons -> Problem.Paused
-        else -> reasons.firstOrNull()
-    } ?: return
-    var open by remember { mutableStateOf(false) }
-    val label = when {
-        reason == Problem.SignIn -> "Sign in again"
-        reason == Problem.Paused -> "Sync paused"
-        reason.permitsOfflineRead -> "Offline"
-        else -> "Some data couldn’t refresh"
-    }
-    Surface(onClick = { open = true }, shape = CircleShape, color = Ink.raised, modifier = Modifier.padding(6.dp)) {
-        Text(label, Modifier.padding(horizontal = 16.dp, vertical = 9.dp), style = MaterialTheme.typography.labelMedium)
-    }
-    if (open) Sheet("Sync status", { open = false }) {
-        Text(reason.wording())
-        val time = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale()).withZone(ZoneId.systemDefault())
-        val sections = listOf("Accounts", "Net worth", "Recent activity", "Activity", "Budget", "Insights", "Month", "Spending")
-        states.forEachIndexed { index, resource ->
-            val read = resource.data
-            if (read?.fallback != null) Fact(sections[index], time.format(read.fetchedAt))
-        }
-        if (reason == Problem.SignIn && model.selfHosted) {
-            MainButton("Sign in") { open = false; model.go(Step.Address) }
-        } else MainButton("Try again") { open = false; model.refresh() }
     }
 }
 

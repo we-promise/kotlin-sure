@@ -24,6 +24,9 @@ class SureClient internal constructor(internal val auth: Authorized, verified: L
         initial.getAndSet(null) ?: loadAccounts { auth.request("accounts", query = it) }
     }
 
+    /** For Home while a live read is underway. This is never a credential check. */
+    suspend fun downloadedBalance(): Read<BalanceSheet>? = auth.downloads.preview("balance_sheet")
+
     suspend fun balanceSheet(): Read<BalanceSheet> = auth.downloads.read("balance_sheet") {
         decode<SheetDTO>(auth.request("balance_sheet")).record()
     }

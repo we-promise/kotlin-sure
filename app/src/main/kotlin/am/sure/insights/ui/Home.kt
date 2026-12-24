@@ -162,7 +162,9 @@ private fun Summary(model: SureModel) {
 fun FlowCard(model: SureModel, expanded: Boolean = false) {
     val flow = model.summary.value ?: return
     Panel {
-        TitledActions(title = { Heading("Cash flow") }) {
+        TitledActions(title = {
+            Heading(if (expanded) DateTimeFormatter.ofPattern("MMMM yyyy", locale()).format(model.month) else "Cash flow")
+        }) {
             if (!expanded && flow.graph != null) TextButton(onClick = { model.push(Screen.Flow(model.month)) }) {
                 Text("Explore", style = MaterialTheme.typography.labelMedium)
             }
@@ -180,7 +182,12 @@ private fun Latest(model: SureModel, client: SureClient) {
             TitledActions(Modifier.padding(start = 18.dp, end = 8.dp, top = 8.dp), title = { Heading("Latest transactions") }) {
                 TextButton(onClick = { model.showHistory(null) }) { Text("See all", style = MaterialTheme.typography.labelMedium) }
             }
-            if (records.isEmpty()) Caption("No transactions in the last 7 days.", Modifier.padding(18.dp))
+            val coverage = model.recent.data?.coverage
+            val previous = coverage?.end != null && coverage.end != model.today
+            if (previous) Caption(coverage?.start?.shortDate().orEmpty() + " – " + coverage?.end?.shortDate().orEmpty(),
+                Modifier.padding(horizontal = 18.dp))
+            if (records.isEmpty()) Caption(if (previous) "No transactions in this period." else "No transactions in the last 7 days.",
+                Modifier.padding(18.dp))
             records.take(if (LocalWide.current) 10 else 5).forEachIndexed { i, entry ->
                 if (i > 0) RuleLine(68)
                 EntryRow(model, client, entry, showDate = true) { model.push(Screen.Detail(entry)) }

@@ -85,8 +85,9 @@ class SureModel(
         private set
     var comparisonMonth by mutableStateOf(month)
         private set
+    val accountHistories get() = histories.values.toList()
     val resources get() = listOf(accounts, balances, recent, activity, budget, insights, summary, comparison)
-    private val histories = mutableMapOf<String, Resource<List<Transaction>>>()
+    private val histories = mutableStateMapOf<String, Resource<List<Transaction>>>()
     private val filters = mutableMapOf<String, ActivityFilter>()
     fun filters(scope: Screen.HistoryList?) = filters.getOrPut(
         if (scope == null) "all" else scope.account?.id ?: "recent"
@@ -105,7 +106,10 @@ class SureModel(
         privacy = io { storage.read("hideAmounts")?.firstOrNull() == 1.toByte() }
         if (current != null) {
             val saved = io { current.preferences.current() }
-            install(current, saved)
+            val preview = if (saved.opened) try {
+                io { current.downloadedBalance() }
+            } catch (_: Failure) { null } else null
+            install(current, saved, preview)
         } else {
             val path = io { storage.read("setupPath")?.firstOrNull()?.toInt() }
             step = when (path) {
@@ -240,11 +244,14 @@ class SureModel(
         chat = null
     }
 
-    private fun install(value: SureClient, saved: SessionPreferences.Values? = null) {
+    private fun install(
+        value: SureClient, saved: SessionPreferences.Values? = null, preview: Read<BalanceSheet>? = null,
+    ) {
         resetFinancialState()
         client = value
         chat = ChatState(value.chats, localChats.forSession(value), clock, viewModelScope)
         lastTransactionAccount = saved?.transactionAccount
+        if (preview != null) balances.seed(preview)
         step = if (saved?.opened == true) Step.Connected else Step.Import
         email = ""
         password = ""
@@ -271,8 +278,8 @@ class SureModel(
                 }
                 launch { accounts.fetch { api.accounts() } }
                 launch { balances.fetch { api.balanceSheet() } }
-                launch { recent.fetch { api.transactions.history(History.recent(clock)) } }
-                launch { activity.fetch { api.transactions.history(History(day.minusDays(30), day)) } }
+                launch { recent.fetch { api.transactions.window(History.recent(clock)) } }
+                launch { activity.fetch { api.transactions.window(History(day.minusDays(30), day)) } }
                 launch { budget.fetch { api.budget() } }
                 launch { insights.fetch { api.insights() } }
                 launch {
@@ -282,7 +289,7 @@ class SureModel(
                 }
                 if (comparisonMonth != month) launch { comparison.fetch { api.cashFlow(comparisonMonth) } }
                 histories.toMap().forEach { (id, resource) ->
-                    launch { resource.fetch { api.transactions.history(History.account(id, clock)) } }
+                    launch { resource.fetch { api.transactions.window(History.account(id, clock)) } }
                 }
             }
             if (step == Step.Import && client === api) {
@@ -344,7 +351,7 @@ class SureModel(
         push(Screen.HistoryList(account))
         if (account != null) {
             val resource = history(account)
-            viewModelScope.launch { resource.fetch { api.transactions.history(History.account(account.id, clock)) } }
+            viewModelScope.launch { resource.fetch { api.transactions.window(History.account(account.id, clock)) } }
         }
     }
 
