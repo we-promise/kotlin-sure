@@ -1,6 +1,7 @@
 package am.sure.insights.ui
 
 import am.sure.insights.R
+import am.sure.insights.platform.MerchantImages
 import am.sure.insights.design.*
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -39,8 +40,10 @@ fun SureApp(model: SureModel) {
                 val split = maxWidth >= (if (size > 1.18f) 760.dp else 600.dp) && maxHeight >= 430.dp && size < 1.65f
                 val exploring = model.stack.lastOrNull() is Screen.Flow
                 val rail = !exploring && (maxWidth >= 840.dp || maxWidth >= 640.dp && maxHeight < 500.dp)
+                val images = remember(session) { MerchantImages(session::isCurrent, session.transactions::logo) }
+                DisposableEffect(images) { onDispose { images.close() } }
                 CompositionLocalProvider(LocalPrivate provides model.privacy, LocalWide provides split,
-                    LocalImages provides remember(session) { am.sure.insights.platform.MerchantImages(session.transactions) }) {
+                    LocalImages provides images) {
                     Row(Modifier.fillMaxSize().imePadding()) {
                         if (rail) SideNavigation(model)
                         Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {

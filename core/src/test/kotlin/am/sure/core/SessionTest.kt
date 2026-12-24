@@ -193,5 +193,11 @@ class SessionTest {
         fake.reply(Answer(200, byteArrayOf(1, 2), "image/webp"))
         assertContentEquals(byteArrayOf(1, 2), client.transactions.logo(local))
         assertEquals("X-Api-Key", fake.calls.last().authorization?.first)
+        assertTrue(client.isCurrent())
+        fake.connection.logout()
+        assertFalse(client.isCurrent())
+        val count = fake.calls.size
+        fails(Problem.StaleSession) { client.transactions.logo(local) }
+        assertEquals(count, fake.calls.size)
     }
 }

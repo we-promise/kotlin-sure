@@ -137,10 +137,11 @@ class ActivityFilter {
 @Composable
 fun CategoryTile(category: Label?, merchant: Label? = null) {
     val images = LocalImages.current
-    val image by produceState(merchant?.let { images?.cached(it) }, merchant, images) {
-        value = merchant?.let { images?.image(it) }
+    val bitmap = key(images, merchant?.id, merchant?.logo) {
+        produceState(merchant?.let { images?.cached(it) }) {
+            value = merchant?.let { images?.image(it) }
+        }.value
     }
-    val bitmap = image
     if (bitmap != null) {
         Image(bitmap.asImageBitmap(), null, Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)))
         return
