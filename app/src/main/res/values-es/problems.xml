@@ -1,6 +1,6 @@
 <resources>
     <string name="problem_address">Introduce una dirección HTTPS sin credenciales, parámetros de consulta ni fragmentos.</string>
-    <string name="problem_paused">La sincronización está en pausa. Esta versión solo permite usar la demo.</string>
+    <string name="problem_paused">La sincronización está en pausa. Tus datos guardados siguen disponibles.</string>
     <string name="problem_offline">Sure no tiene conexión. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="problem_timeout">El servidor ha tardado demasiado en responder.</string>
     <string name="problem_dns">No se ha encontrado el nombre del servidor.</string>
@@ -28,7 +28,7 @@
     <string name="problem_password_number">Incluye un número en tu contraseña.</string>
     <string name="problem_password_symbol">Incluye un símbolo como ! o # en tu contraseña.</string>
     <string name="problem_invite_required">Este servidor requiere un código de invitación válido.</string>
-    <string name="problem_browser">No se ha completado el inicio de sesión en el navegador. Inténtalo de nuevo.</string>
+    <string name="problem_browser">No se ha completado el inicio de sesión en el navegador. Para el inicio de sesión único, usa un navegador predeterminado compatible con Auth Tabs.</string>
     <string name="problem_account_link">Este servidor no puede vincular una cuenta que requiere un código de verificación.</string>
     <string name="problem_stale_session">La conexión ha cambiado. Vuelve a abrir esta pantalla.</string>
     <string name="problem_link_expired">Este enlace de acceso ha caducado. Vuelve atrás y elige tu proveedor otra vez.</string>

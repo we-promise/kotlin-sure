@@ -5,7 +5,7 @@ Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the 
 ## Local checks
 
 ```sh
-./gradlew :core:test :wearlink:test :app:testDebugUnitTest
+./gradlew :core:test :wearlink:test :app:testDebugUnitTest :app:testReleaseUnitTest
 ./gradlew :app:lintDebug :app:lintRelease :wear:lintDebug :wear:lintRelease
 ./gradlew :app:assembleDebug :app:assembleRelease :wear:assembleDebug :wear:assembleRelease
 python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -15,7 +15,7 @@ Core tests run without Android. The transport suite starts a loopback HTTPS serv
 
 The core fixtures cover typed contract decoding, complete page validation, redirects, redacted reports, credentials, token rotation, server changes, private downloads, date windows, classification and minor units, budgets, cash flow, bills, investments, chats, imports, exports and watch consent. Month tests cover the first three days, leap years and the year boundary. A phone test moves the date forward offline and checks every open list after reconnection.
 
-The app unit tests check UI state independent of device rendering, the exact anonymous event payload and synthetic crash report filtering. The [reporting tests](Reporting.md) use no live projects. The shared Wear tests check packet ordering, limits and logout. Phone and watch privacy cases cover Latin, Arabic-Indic, Devanagari, fullwidth and supplementary decimal digits in title, body and type fields.
+The app unit tests check both variants’ self-hosted access policy, including a custom port, base path, credential-free probe, API key verification and session restore. They also check UI state independent of device rendering, the exact anonymous event payload and synthetic crash report filtering. The [reporting tests](Reporting.md) use no live projects. The shared Wear tests check packet ordering, limits and logout. Phone and watch privacy cases cover Latin, Arabic-Indic, Devanagari, fullwidth and supplementary decimal digits in title, body and type fields.
 
 The comparison tests build temporary Git histories locally. To check the committed Swift and Sure revisions and every shared API fixture in a local clone, run `./scripts/compare-swift --repo ../swift-sure --head origin/main --verify-baseline --check`. The comparison ignores uncommitted Swift edits and does not fetch. The Kotlin tests exercise the shared fixture set, including the distinction between an absent budget and one with no categories offline, a valid empty insight feed after failed reads, and conversation isolation after a mismatched server reply.
 
@@ -44,7 +44,7 @@ Chat tests exercise both Send controls, the ten-minute resume boundary and the c
 
 Setup tests cover local sign-up validation, filtering of 422 messages, removal of validation text on retry, verification codes, linking an existing account, and the separate explicit creation choice when a provider permits it. The tests scroll to each form's enabled submit button and use its accessibility action so the keyboard can resize the form without moving the tap target. Account tests use an injected server to check AI remaining off, failed deletion, and cleanup only after confirmed deletion.
 
-The Android browser adapter tests capture the launch intent, cancel and reopen a sign-in and send two synthetic callbacks to the production listener on the emulator’s loopback interface. No browser or external identity provider receives the test values. Neither suite signs into a live server.
+The Android browser adapter tests capture the Auth Tab launch, deliver synthetic activity results, recreate the activity registry, cancel and reopen a sign-in and check the unsupported-browser path. Passkey tests send synthetic callbacks to the production listener on the emulator’s loopback interface. No browser or external identity provider receives the test values. Neither suite signs into a live server.
 
 To check a second layout without another emulator, use a disposable AVD, then restore its defaults.
 
@@ -72,7 +72,8 @@ The watch is optional. With a paired phone and watch using the same signing iden
 Gradle produces unsigned release builds. The [release workflow](Releasing.md) checks their identity, signs both APKs in a separate job and verifies the published files against the pinned certificate. The Python tests cover version codes, tag and manifest checks, the certificate pin and the Obtainium filter. Local tests need no signing material.
 
 - Check the downloaded APKs with the [verification commands](Releasing.md#verify-a-download) and install them on separate devices. Check that the README badge selects only `sure-android.apk` in Obtainium.
-- Verify the public demo is enabled, the private server row stays disabled, credential entry is unavailable and the watch starts with sharing off. Confirm the debug SSO callback is absent from the release manifest.
+- Check that **My Sure server** and **Try the demo** are both enabled. Use a controlled HTTPS server with a custom port and base path. Verify the probe sends no credentials, a rejected key leaves the current connection intact, and a verified sign-in survives a relaunch.
+- Update an existing demo install in place and choose **More → Settings → Server → Connect to a server**. Confirm the watch starts with sharing off. Verify that the release manifest does not register a global handler for the shared `sureapp` SSO scheme.
 
 ## Live services and hardware
 

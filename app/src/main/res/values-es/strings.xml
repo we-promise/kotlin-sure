@@ -12,7 +12,7 @@
     <string name="try_demo">Probar la demo</string>
     <string name="demo_detail">Explora Sure con datos de ejemplo</string>
     <string name="own_detail">Conéctate a tu propio servidor</string>
-    <string name="dev_only">Disponible en compilaciones de desarrollo</string>
+    <string name="own_unavailable">El acceso a servidores propios no está disponible</string>
     <string name="wallet_unavailable">No se pueden compartir cuentas de Wallet en Android.</string>
     <string name="device">En este dispositivo</string>
 </resources>

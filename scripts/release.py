@@ -69,7 +69,7 @@ def inspect(apk, module, version):
     if module == "app":
         manifest = tool("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
         if '"sureapp"' in manifest:
-            raise ValueError("Debug sign-in callback in release manifest")
+            raise ValueError("Global SSO callback in release manifest")
     tool("zipalign", "-c", "-P", "16", "4", apk)
 
 

@@ -44,7 +44,7 @@ class Connection(
         clock: Clock = Clock.systemDefaultZone(), id: () -> String = { UUID.randomUUID().toString() },
     ) : this(storage, access, osVersion, version, clock, id, HttpExchange())
 
-    val selfHostedAvailable get() = access.hasDevelopmentEntitlement()
+    val selfHostedAvailable get() = access.allowsSelfHosted()
     internal val transport = Transport(access, exchange)
     private val commitLock = Mutex()
     @Volatile private var active: Credentials? = null

@@ -23,10 +23,15 @@ class SureApplication : Application() {
     val icons by lazy { am.sure.insights.platform.AndroidLauncherIcons(this) }
     val documents by lazy { am.sure.insights.platform.AndroidDocuments(contentResolver) }
     val browser by lazy { AndroidBrowser(this) }
-    val access = BackendAccess { BuildConfig.DEVELOPMENT_ACCESS }
+    private val access = AndroidBackendAccess()
     val connection by lazy { Connection(vault, access, Build.VERSION.RELEASE, BuildConfig.VERSION_NAME, clock) }
     val watch by lazy {
         am.sure.core.session.WatchSharing(vault, am.sure.insights.platform.WearDataLayer(this), clock, { connection.currentId })
     }
     val localChats by lazy { LocalChats(vault, OnDeviceAssistant(this), clock) }
+}
+
+// Both builds allow private instances until Android adopts Swift's subscription policy.
+internal class AndroidBackendAccess : BackendAccess {
+    override fun allowsSelfHosted() = true
 }

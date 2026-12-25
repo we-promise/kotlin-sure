@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        services.browser.handle(intent)
+        services.browser.attach(activityResultRegistry)
         setContent {
             CompositionLocalProvider(LocalShareReport provides ::shareReport) {
                 SureTheme { SureApp(model) }
@@ -70,8 +70,8 @@ class MainActivity : ComponentActivity() {
         false
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        services.browser.handle(intent)
+    override fun onDestroy() {
+        services.browser.detach(activityResultRegistry)
+        super.onDestroy()
     }
 }

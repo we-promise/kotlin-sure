@@ -64,7 +64,7 @@ fun Setup(model: SureModel) {
                                 R.drawable.icon_wallet, enabled = false) {} }
                             Group {
                                 MenuRow(stringResource(R.string.own_server),
-                                    stringResource(if (model.selfHosted) R.string.own_detail else R.string.dev_only),
+                                    stringResource(if (model.selfHosted) R.string.own_detail else R.string.own_unavailable),
                                     R.drawable.icon_server, enabled = !model.busy && model.selfHosted) { model.go(Step.Address) }
                             }
                             Group {

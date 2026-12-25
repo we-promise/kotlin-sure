@@ -1,3 +1,4 @@
+import com.android.build.api.variant.HostTestBuilder
 import java.net.URI
 import java.util.Properties
 
@@ -52,13 +53,11 @@ android {
             buildConfigField("String", "USAGE_HOST", "\"$usageHost\"")
             buildConfigField("String", "USAGE_TOKEN", "\"$usageToken\"")
             buildConfigField("String", "PUBLIC_DSN", "\"$publicDsn\"")
-            buildConfigField("boolean", "DEVELOPMENT_ACCESS", "true")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("boolean", "DEVELOPMENT_ACCESS", "false")
         }
     }
     buildFeatures {
@@ -69,6 +68,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// Exercise the policy shipped to users, even though device tests target debug.
+androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
+    it.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
 }
 
 dependencies {
@@ -84,6 +88,7 @@ dependencies {
     androidTestImplementation(compose)
     androidTestImplementation("com.squareup.okhttp3:okhttp:5.3.2")
     implementation("androidx.activity:activity-compose:1.12.4")
+    implementation("androidx.browser:browser:1.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.compose.material3:material3")
@@ -95,6 +100,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation(kotlin("test-junit"))
+    testImplementation("com.squareup.okhttp3:okhttp:5.3.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

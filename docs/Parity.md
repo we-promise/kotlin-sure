@@ -13,7 +13,7 @@ Screens below are from Android emulators using fictional records.
 
 | Surface | Android behavior | Remaining difference or verification |
 | --- | --- | --- |
-| Setup | Lake artwork, demo, server check, login, MFA, API keys, sign-up, browser passkey and SSO, linking, import totals and resume | Confirm real providers and loopback callbacks on devices. Android has no Apple permission or sales steps. |
+| Setup | Lake artwork, demo, self-hosted HTTPS server check, login, MFA, API keys, sign-up, browser passkey and SSO, linking, import totals and resume | SSO needs a browser with Auth Tabs. Confirm live providers and passkeys on devices. Android has no Apple permission or sales steps. |
 | Home | Server net worth, assets and debts, independent spending and summary months, [interactive category breakdowns](images/cash-flow.png), recent activity and insight acknowledgment | Gesture and rendering details follow Compose. |
 | Activity | 31-day search and filters, account and recent scopes, detail, create, edit, delete, long-press category changes, new categories, tag and merchant selection | Older downloads keep their actual coverage and fetch time after a confirmed edit. Tag changes also update open details. |
 | Plan | Current budget, amounts left, independent whole-month figures, category details and progress | Read-only as required by the pinned contract. |
@@ -41,11 +41,11 @@ The [Android app code at 52eff4d](https://github.com/we-promise/kotlin-sure/comm
 
 The counts repeat the same phone suite on each target. After addressing keyboard timing in the test driver, the affected form cases also passed a focused rerun on API 26 and 30. Separate layout checks covered all five tabs at 170% text in landscape and 180% text on a wide dark display. Folding and unfolding preserved a partially entered server address including its port and base path.
 
-Signed copies of both optimized release builds opened on emulators. The phone kept the public demo available, disabled private-server entry and showed no credential fields after tapping that disabled row. The watch started with sharing off. The [Android release workflow](Releasing.md) checks both packages against the same signing certificate. All device checks used disposable emulators and fictional records. See [Testing](Testing.md) for commands and the live provider and hardware checks still needed.
+The signed phone app offers both a self-hosted server and the public demo. A demo user can switch servers from Settings. The watch starts with sharing off. The [Android release workflow](Releasing.md) checks both packages against the same signing certificate. See [Testing](Testing.md) for verification steps and the live provider and hardware checks still needed.
 
 ## Explicit gaps
 
-- **Billing** stays undecided. Self-hosted access is development-only. The signed GitHub release retains the free demo. There are no Play products or store listing.
+- **Billing** will follow Swift’s model with a free demo and a subscription for self-hosted connections. Until then, users can connect to their own servers without a purchase. There are no Play products or store listing.
 - **Wallet and local-only mode** remain unavailable. Swift’s standalone Wallet entry is held back too. Android has no FinanceKit account reader or publisher. A separate data source, consent and backend contract would need a product decision. There is no manually entered local ledger.
 - **Push** remains off. The [pinned push subscription contract](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml#L598) accepts iOS. The app does not fabricate a platform value or register an Android token.
 - **Telemetry** stays off in the default builds. [Debug reporting](Reporting.md) supports explicit usage events and filtered diagnostics. Live ingestion and distribution disclosures remain unverified.

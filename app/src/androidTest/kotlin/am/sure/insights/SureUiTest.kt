@@ -52,7 +52,6 @@ class SureUiTest {
         override fun select(icon: LauncherIcon) { value = icon }
     }
     private val watchPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
-    @Volatile private var entitled = true
     @Volatile private var providerReply: String? = null
     @Volatile private var readiness = ModelAvailability.Available
     @Volatile private var downloadAttempts = 0
@@ -61,8 +60,11 @@ class SureUiTest {
     @Volatile private var localQuestions = 0
     @Volatile private var localReply = "A reply on this device"
 
-    private fun launch(expected: String = "Get started", reporting: Reporting = Reporting(storage), spanish: Boolean = false) {
-        val connection = Connection(storage, BackendAccess { entitled }, "test", "test", clock, { UUID.randomUUID().toString() }, server)
+    private fun launch(
+        expected: String = "Get started", reporting: Reporting = Reporting(storage), spanish: Boolean = false,
+        access: BackendAccess = AndroidBackendAccess(),
+    ) {
+        val connection = Connection(storage, access, "test", "test", clock, { UUID.randomUUID().toString() }, server)
         val assistant = object : DeviceAssistant {
             override suspend fun availability() = readiness
             override suspend fun download(progress: suspend (Long, Long?) -> Unit): ModelAvailability {
@@ -699,19 +701,60 @@ class SureUiTest {
         assertEquals(ReportingState(), reporting.state.value)
     }
 
-    @Test fun releasePolicyStopsBeforeCredentials() {
-        entitled = false
+    @Test fun firstRunOffersPrivateServerAndDemoWithoutContactingEither() {
         launch()
         capture("welcome")
         tap("Get started")
         capture("choice")
-        await("My Sure server").assertIsNotEnabled()
+        await("My Sure server").assertIsEnabled()
         await("On this device").assertIsNotEnabled()
+        await("Try the demo").assertIsEnabled()
+        tap("My Sure server")
+        await("Server address")
+        ui.onNodeWithText("Password").assertDoesNotExist()
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test fun restrictedPolicyStopsBeforeCredentials() {
+        launch(access = BackendAccess { false })
+        tap("Get started")
+        await("My Sure server").assertIsNotEnabled()
         await("Try the demo").assertIsEnabled()
         assertTrue(server.requests.isEmpty())
     }
 
-    private fun developerLogin() {
+    @Test fun switchingFromDemoToPrivateServerWaitsForVerifiedSignIn() {
+        demo()
+        val original = model.client!!
+        tap("More")
+        tap("Settings")
+        tap("Server")
+        ui.onNodeWithText("API key access").assertDoesNotExist()
+        tap("Connect to a server")
+        field("Server address", "finance.example:9443/family")
+        submitForm("Connect")
+        await("finance.example:9443/family")
+        tap("More options")
+        tap("Use an API key")
+        server.rejectKey = true
+        field("API key", "declined")
+        submitForm("Connect")
+        ui.waitUntil(8_000) { model.problem == Problem.SignIn && !model.busy }
+        assertSame(original, model.client)
+        server.rejectKey = false
+        tap("More options")
+        tap("Use an API key")
+        field("API key", "verified")
+        submitForm("Connect")
+        tap("Open Sure")
+        await("Net worth")
+        val connected = model.client!!
+        assertTrue(connected.usesApiKey)
+        assertEquals("https://finance.example:9443/family", connected.server.address)
+        assertNotEquals(original.connectionId, connected.connectionId)
+    }
+
+    private fun privateServerLogin() {
         launch()
         tap("Get started")
         tap("My Sure server")
@@ -722,7 +765,7 @@ class SureUiTest {
 
     @Test fun accountCreationShowsOnlyFilteredValidationAndClearsItOnRetry() {
         server.requireName = true
-        developerLogin()
+        privateServerLogin()
         tap("More options")
         tap("Create an account")
         field("Email", "sample@example.invalid")
@@ -744,7 +787,7 @@ class SureUiTest {
     }
 
     @Test fun signUpValidatesLocallyAndDeletionWaitsForServerConfirmation() {
-        developerLogin()
+        privateServerLogin()
         tap("More options")
         tap("Create an account")
         field("Email", "sample@example.invalid")
@@ -778,7 +821,7 @@ class SureUiTest {
     @Test fun providerWithoutCreationPermissionOffersOnlyLinking() {
         server.offerSso = true
         providerReply = "sureapp://oauth/callback?status=account_not_linked&linking_code=sample&email=a%40example.invalid"
-        developerLogin()
+        privateServerLogin()
         tap("More options")
         tap("Sample provider")
         await("Link your account")
@@ -795,7 +838,7 @@ class SureUiTest {
     @Test fun providerCreationRequiresServerPermissionAndExplicitSelection() {
         server.offerSso = true
         providerReply = "sureapp://oauth/callback?status=account_not_linked&linking_code=sample&allow_account_creation=true"
-        developerLogin()
+        privateServerLogin()
         tap("More options")
         tap("Sample provider")
         await("Link your account")

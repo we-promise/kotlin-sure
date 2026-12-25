@@ -7,6 +7,11 @@ import am.sure.core.session.LOOPBACK_PATH
 import am.sure.core.session.LOOPBACK_PORT
 import android.content.Context
 import android.content.Intent
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.ActivityResultRegistry
+import androidx.annotation.MainThread
+import androidx.browser.auth.AuthTabIntent
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.core.net.toUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -18,15 +23,49 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
-import java.util.concurrent.atomic.AtomicReference
+import java.util.UUID
 
-class AndroidBrowser(private val app: Context) : BrowserAuth {
-    private val pending = AtomicReference<CompletableDeferred<String>?>()
+class AndroidBrowser(
+    private val app: Context,
+    private val authTabPackage: () -> String? = {
+        CustomTabsClient.getPackageName(app, null)?.takeIf { CustomTabsClient.isAuthTabSupported(app, it) }
+    },
+) : BrowserAuth {
+    // SSO shares a redirect scheme with other Sure clients. Only the browser we launched
+    // can answer this request. A new attempt never reuses a cancelled attempt's result key.
+    private class SignIn {
+        private val key = "sure-sso-${UUID.randomUUID()}"
+        val result = CompletableDeferred<String>()
+        var launcher: ActivityResultLauncher<Intent>? = null
+            private set
 
-    fun handle(intent: Intent) {
-        val value = intent.data ?: return
-        if (intent.action == Intent.ACTION_VIEW && value.scheme == "sureapp" &&
-            value.authority == "oauth" && value.path == "/callback") pending.get()?.complete(value.toString())
+        fun bind(registry: ActivityResultRegistry?) {
+            launcher?.unregister()
+            launcher = registry?.register(key, AuthTabIntent.AuthenticateUserResultContract()) { response ->
+                val uri = response.resultUri
+                if (response.resultCode == AuthTabIntent.RESULT_OK && uri != null) {
+                    result.complete(uri.toString()) // Connection checks the exact callback URL before exchange.
+                } else {
+                    result.completeExceptionally(Failure(Problem.Browser))
+                }
+            }
+        }
+    }
+
+    private var registry: ActivityResultRegistry? = null
+    private var pending: SignIn? = null
+
+    @MainThread
+    fun attach(results: ActivityResultRegistry) {
+        registry = results
+        pending?.bind(results)
+    }
+
+    @MainThread
+    fun detach(results: ActivityResultRegistry) {
+        if (registry !== results) return
+        pending?.bind(null)
+        registry = null
     }
 
     private suspend fun open(url: String) = withContext(Dispatchers.Main) {
@@ -41,17 +80,32 @@ class AndroidBrowser(private val app: Context) : BrowserAuth {
 
     override suspend fun authorize(url: String, loopback: Boolean): String =
         withTimeoutOrNull(180_000) {
-            if (loopback) return@withTimeoutOrNull loopback(url)
-            val waiting = CompletableDeferred<String>()
-            if (!pending.compareAndSet(null, waiting)) throw Failure(Problem.Browser)
-            try {
-                open(url)
-                waiting.await()
-            } finally {
-                pending.compareAndSet(waiting, null)
-                waiting.cancel()
-            }
+            if (loopback) loopback(url) else provider(url)
         } ?: throw Failure(Problem.Timeout)
+
+    private suspend fun provider(url: String): String = withContext(Dispatchers.Main.immediate) {
+        val results = registry ?: throw Failure(Problem.Browser)
+        if (pending != null) throw Failure(Problem.Browser)
+        val request = SignIn()
+        pending = request
+        try {
+            try {
+                // A regular Custom Tab would send the shared scheme to a different installed app.
+                val browser = authTabPackage() ?: throw Failure(Problem.Browser)
+                request.bind(results)
+                val tab = AuthTabIntent.Builder().build()
+                tab.intent.setPackage(browser)
+                tab.launch(checkNotNull(request.launcher), url.toUri(), "sureapp")
+            } catch (_: RuntimeException) {
+                throw Failure(Problem.Browser)
+            }
+            request.result.await()
+        } finally {
+            request.bind(null)
+            request.result.cancel()
+            pending = null
+        }
+    }
 
     private suspend fun loopback(url: String): String = withContext(Dispatchers.IO) {
         try {

@@ -1,6 +1,6 @@
 <resources>
     <string name="problem_address">Enter an HTTPS server address without credentials, a query or a fragment.</string>
-    <string name="problem_paused">Sync is paused. This build can connect only to the demo.</string>
+    <string name="problem_paused">Sync is paused. Your saved data is still available.</string>
     <string name="problem_offline">Sure is offline. Check your connection and try again.</string>
     <string name="problem_timeout">The server took too long to answer.</string>
     <string name="problem_dns">That server name couldn’t be found.</string>
@@ -28,7 +28,7 @@
     <string name="problem_password_number">Include a number in your password.</string>
     <string name="problem_password_symbol">Include a symbol such as ! or # in your password.</string>
     <string name="problem_invite_required">This server requires a valid invitation code.</string>
-    <string name="problem_browser">Couldn’t finish browser sign-in. Try again.</string>
+    <string name="problem_browser">Couldn’t finish browser sign-in. For single sign-on, use a default browser that supports Auth Tabs.</string>
     <string name="problem_account_link">This server can’t link an account that needs a verification code.</string>
     <string name="problem_stale_session">The connection changed. Open this screen again.</string>
     <string name="problem_link_expired">This sign-in link expired. Go back and choose your provider again.</string>

@@ -65,7 +65,7 @@ def area(path):
             "Connection": "Setup, Connection and browser auth",
             "FirstRun": "Welcome and Setup",
             "Setup": "Setup and session lifecycle",
-            "Subscriptions": "Product decision on billing",
+            "Subscriptions": "Android implementation of Swift billing is deferred",
             "Finance": "Core domain and SureModel",
             "Analytics": "Opt-out and data collection review",
             "Diagnostics": "Diagnostics and privacy review",

@@ -6,7 +6,7 @@ This repository holds the Android phone, tablet and Wear OS clients. Read [the a
 
 - Use the Swift revision in [the baseline](docs/upstream.json) for product intent and the pinned Sure OpenAPI document for the wire contract. Check controllers and pinned fixtures for documented exceptions. Keep both revisions independent.
 - Android uses Kotlin and Jetpack Compose. Respect platform back navigation, configuration changes, display cutouts, large text, TalkBack, reduced motion and the system appearance. Keep the five tabs in Home, Activity, Plan, Chat, More order.
-- The demo is free. The only self-hosted entitlement is a debug build constant. Billing is undecided. Protect credential entry and every server request with the access policy.
+- The demo is free. Allow self-hosted connections in debug and release while billing is deferred. Future Android subscriptions will follow Swift’s model. Protect credential entry and every server request with the access policy.
 - Leave unsupported sources unavailable. Never label Android as iOS, Swift or Flutter to enter a server flow.
 - Accounts, budgets, rules, transfers and holdings stay read-only. Use the documented operations for supported edits. The server confirms every write. Never queue a financial write. Confirm destructive actions and preserve the last good UI on failure.
 - Opening an account or Activity shows the rolling last 31 days. Home’s recent list covers seven days. An older offline window must label its true dates.

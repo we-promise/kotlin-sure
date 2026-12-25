@@ -2,7 +2,7 @@
 
 [Android release](../.github/workflows/release.yml) publishes two signed APKs and `SHA256SUMS` to [GitHub Releases](https://github.com/we-promise/kotlin-sure/releases). The phone and watch use `am.sure.insights` and the same signing certificate so they can exchange data through the [Wear OS Data Layer](https://developer.android.com/training/wearables/data/overview). The Flutter app uses `am.sure.mobile`. Debug builds use `am.sure.insights.debug`.
 
-**Release builds only connect to the shared demo.** Private instances require a development build. Google Play distribution and billing are deferred.
+Signed builds support both self-hosted HTTPS servers and the free public demo. The [release checks](Testing.md#release-checks) cover both paths. Google Play distribution and implementation of Swift’s subscription model are deferred.
 
 ## Verify a download
 

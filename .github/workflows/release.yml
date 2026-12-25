@@ -58,8 +58,9 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
           ./gradlew --no-daemon --max-workers=2 \
-            :core:test :wearlink:test :app:testDebugUnitTest \
-            :app:lintRelease :wear:lintRelease :app:assembleRelease :wear:assembleRelease
+            :core:test :wearlink:test :app:testDebugUnitTest :app:testReleaseUnitTest \
+            :app:compileDebugAndroidTestKotlin :app:lintRelease :wear:lintRelease \
+            :app:assembleRelease :wear:assembleRelease
       - name: Verify application IDs, device types, versions and alignment
         env:
           TAG: ${{ steps.version.outputs.tag }}

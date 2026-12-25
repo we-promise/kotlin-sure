@@ -12,7 +12,7 @@
     <string name="try_demo">Try the demo</string>
     <string name="demo_detail">Explore Sure with sample data</string>
     <string name="own_detail">Connect to your self-hosted instance</string>
-    <string name="dev_only">Available in development builds</string>
+    <string name="own_unavailable">Self-hosted access is unavailable</string>
     <string name="wallet_unavailable">Wallet account sharing isn’t available on Android.</string>
     <string name="device">On this device</string>
 </resources>

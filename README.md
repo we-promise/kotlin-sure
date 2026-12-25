@@ -1,12 +1,10 @@
 # Sure for Android
 
-A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-promise/sure). Explore the public demo, or connect a development build directly to your own Sure server. Phones, tablets and foldables share the same app. A separate Wear OS app displays insights when you choose to share them.
+A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-promise/sure). Connect to your own Sure server or explore the public demo. Phones, tablets and foldables share the same app. A separate Wear OS app displays insights when you choose to share them.
 
 ## Install
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22am.sure.insights%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fwe-promise%2Fkotlin-sure%22%2C%22author%22%3A%22we-promise%22%2C%22name%22%3A%22Sure%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Esure-android%5B.%5Dapk%24%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%7D"><img src="docs/images/obtainium.png" alt="Get it on Obtainium" width="192"></a>
-
-**The signed release connects to the public demo only.** Choose **Get started → Try the demo** and use fictional data. Everyone shares the demo.
 
 - **Android 8 or later** · [Download the phone and tablet APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-android.apk). The badge configures [Obtainium](https://github.com/ImranR98/Obtainium) to track this APK for updates.
 - **Wear OS 3 or later** · [Download the optional watch APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-wear.apk) and install it on the paired watch. On the phone, open **More → Settings → Privacy → Share insights with watches**.
@@ -14,6 +12,14 @@ A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-prom
 In Obtainium, confirm the import, open **Sure** and tap **Install**. If the installer doesn’t appear after Android asks for permission, reopen Obtainium and tap **Install** again.
 
 Both APKs use `am.sure.insights` and can coexist with the Flutter app. [Release notes and checksums](https://github.com/we-promise/kotlin-sure/releases/latest) · [Verify a download](docs/Releasing.md#verify-a-download)
+
+## Connect to Sure
+
+1. Choose **Get started → My Sure server**. If you’re using the demo, update the app and open **More → Settings → Server → Connect to a server**.
+2. Enter your server’s HTTPS address, including any port and base path, such as `https://finance.example:9443/family`. Use an address your device can reach and a certificate Android trusts.
+3. Sign in with your email and password, or open **More options** for an API key, passkey, account creation or a provider your server offers. Provider sign-in requires a default browser that supports [Android Auth Tabs](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab).
+
+Self-hosted connections are available without a purchase in this release. Android will follow Swift’s subscription model when billing launches. The public demo stays free. Choose **Get started → Try the demo** and use fictional data because everyone shares it.
 
 <p>
   <img alt="Home with net worth and a spending comparison" src="docs/images/home.png" width="31%">
@@ -32,9 +38,7 @@ Use JDK 21 and Android SDK Platform 36 with Build Tools 36.0.0. Open the project
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-For a private instance, choose **My Sure server** in a debug build. Enter an HTTPS address including any port and base path. The app checks the server before offering sign-in. **More options** contains API key, passkey, account creation and any SSO providers the server offers.
-
-**Billing is undecided.** Only the debug variant has the development entitlement for private servers. Release builds allow the public demo. There is no purchase flow, charge, trial or runtime unlock. Debug and release use different application IDs.
+Debug builds use `am.sure.insights.debug` so they can be installed alongside the signed app.
 
 ## Use Sure
 
@@ -49,7 +53,7 @@ To try the companion, run `./gradlew :wear:assembleDebug` and install `wear/buil
 ## Verify a change
 
 ```sh
-./gradlew :core:test :wearlink:test :app:testDebugUnitTest
+./gradlew :core:test :wearlink:test :app:testDebugUnitTest :app:testReleaseUnitTest
 ./gradlew :app:lintDebug :app:lintRelease :wear:lintDebug :wear:lintRelease
 ./gradlew :app:assembleDebug :app:assembleRelease :wear:assembleDebug :wear:assembleRelease
 python3 -m unittest discover -s scripts -p 'test_*.py'

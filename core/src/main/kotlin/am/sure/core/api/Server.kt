@@ -53,12 +53,12 @@ class Server private constructor(internal val base: HttpUrl) {
 }
 
 fun interface BackendAccess {
-    fun hasDevelopmentEntitlement(): Boolean
+    fun allowsSelfHosted(): Boolean
 }
 
 internal fun BackendAccess.check(url: HttpUrl) {
     if (!url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null ||
-        (!Server.demo.owns(url) && !hasDevelopmentEntitlement())) throw Failure(Problem.Paused)
+        (!Server.demo.owns(url) && !allowsSelfHosted())) throw Failure(Problem.Paused)
 }
 
 internal typealias Query = List<Pair<String, String>>

@@ -48,7 +48,7 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.check_manifest(watch, "wear", "2026.12")
 
-    def test_custom_login_callback_is_debug_only(self):
+    def test_release_never_claims_the_shared_sso_callback(self):
         with patch.object(release, "check_manifest"), patch.object(release, "tool") as tool:
             tool.side_effect = ["", 'A: android:scheme="sureapp"']
             with self.assertRaisesRegex(ValueError, "callback"):
