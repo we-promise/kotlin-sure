@@ -42,7 +42,7 @@ The API key replacement test checks a rejected submission through the keyboardâ€
 
 Chat tests exercise both Send controls, the ten-minute resume boundary and the complete spoken table when visual amounts are hidden. The read-only screens use populated rules and runs, pending and rejected multi-currency payments, and a partial sync page containing parent and child jobs. Wear UI tests inject synthetic snapshots.
 
-Setup tests cover local sign-up validation, filtering of 422 messages, removal of validation text on retry, verification codes, linking an existing account, and the separate explicit creation choice when a provider permits it. Account tests use an injected server to check AI remaining off, failed deletion, and cleanup only after confirmed deletion.
+Setup tests cover local sign-up validation, filtering of 422 messages, removal of validation text on retry, verification codes, linking an existing account, and the separate explicit creation choice when a provider permits it. The tests scroll to each form's enabled submit button and use its accessibility action so the keyboard can resize the form without moving the tap target. Account tests use an injected server to check AI remaining off, failed deletion, and cleanup only after confirmed deletion.
 
 The Android browser adapter tests capture the launch intent, cancel and reopen a sign-in and send two synthetic callbacks to the production listener on the emulatorâ€™s loopback interface. No browser or external identity provider receives the test values. Neither suite signs into a live server.
 
