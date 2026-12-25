@@ -9,7 +9,7 @@ Signed builds support both self-hosted HTTPS servers and the free public demo. T
 Seeing **Insights** and a message about connecting to your phone on the phone itself means the watch APK is running there. Both apps use the same Android ID, so sideloading a newer watch APK can replace the phone app.
 
 1. **Keep Sure installed.** Uninstalling or clearing storage removes your sign-in, downloaded records and local conversations.
-2. Download [`sure-android.apk` from the replacement alpha](https://github.com/we-promise/kotlin-sure/releases/download/v2026.12.25-alpha/sure-android.apk) or a newer release. On the original alpha, the watch code was `202612252` and Android rejected the lower phone code `202612251`. The replacement phone APK uses `202612254`. Download a fresh copy, even if Obtainium says the app is current.
+2. Download a fresh copy of `sure-android.apk` from the [same release or a newer one](https://github.com/we-promise/kotlin-sure/releases).
 3. Open the phone APK and choose **Update**. After updating, open Sure from your app drawer. If Android refuses the update, check the version and [signing certificate](#verify-a-download) before trying again.
 
 ## Verify a download
@@ -52,16 +52,13 @@ git push origin "refs/tags/$tag"
 
 4. Check the [workflow run](https://github.com/we-promise/kotlin-sure/actions/workflows/release.yml), download the published assets and verify them. The only direct APK must be `sure-android.apk`. Check that an alpha has GitHub’s prerelease flag and the release does not become the latest stable download. Retry a failed job only with the same reviewed inputs. Correct a published release with a newer version and tag. Never replace published APKs.
 
-Android displays the version string without the tag’s initial `v`. Its numeric version code is the eight-digit date `YYYYMMDD` followed by one digit identifying the channel and device. Starting with the replacement alpha, the phone has the higher code in every pair. This lets a phone replace a sideloaded companion from that release.
+Android displays the version string without the tag’s initial `v`. Its numeric version code is the eight-digit date `YYYYMMDD` followed by one digit identifying the channel and device. The phone has the higher code in every pair. This lets a phone replace a sideloaded companion from that release.
 
 | Example tag | Phone and tablet | Wear OS |
 | --- | ---: | ---: |
-| `v2026.12.25-alpha` (withdrawn) | 202612251 | 202612252 |
-| `v2026.12.25-alpha` (replacement) | 202612254 | 202612253 |
+| `v2026.12.25-alpha` | 202612254 | 202612253 |
 | `v2026.12.25` | 202612256 | 202612255 |
 | `v2026.12.26-alpha` | 202612264 | 202612263 |
-
-The original [25 December build](https://github.com/we-promise/kotlin-sure/tree/794679c6d37c2aec48ecdf2b015bc461b5028285) and the earlier monthly tags published the watch APK directly. The maintainer withdrew the original alpha to correct this packaging under the same display version. The replacement reserves the first two codes and keeps the phone above the watch. Use the original commit for checks of withdrawn binaries. GitHub download counts for replacement assets start at zero.
 
 ## Check APK download counts
 

@@ -11,8 +11,6 @@ A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-prom
 - **Phone or tablet (Android 8+)** · Download [`sure-android.apk`](https://github.com/we-promise/kotlin-sure/releases/download/v2026.12.25-alpha/sure-android.apk) and open it to install or update Sure.
 - **Watch only (Wear OS 3+)** · Extract [`sure-wear.zip`](https://github.com/we-promise/kotlin-sure/releases/download/v2026.12.25-alpha/sure-wear.zip) and install `sure-wear.apk` on the paired watch. Enable **More → Settings → Privacy → Share insights with watches** on the phone.
 
-**Seeing “Couldn’t open insights” on a phone?** The watch app replaced your phone app. Keep Sure installed. Download the phone APK again and tap **Update**. The [replacement build](docs/Releasing.md#restore-the-phone-app) has a higher version code under the same alpha name.
-
 In [Obtainium](https://github.com/ImranR98/Obtainium), confirm the import, open **Sure** and tap **Install**. If the installer doesn’t appear after Android asks for permission, reopen Obtainium and tap **Install** again. If you already track Sure, enable **Include prereleases** to receive alphas, leave ZIP files disabled and keep the APK filter `^sure-android[.]apk$`.
 
 Both APKs use `am.sure.insights` and can coexist with the Flutter app. [Release notes and checksums](https://github.com/we-promise/kotlin-sure/releases/tag/v2026.12.25-alpha) · [Verify a download](docs/Releasing.md#verify-a-download) · [APK download counts](docs/Releasing.md#check-apk-download-counts)
