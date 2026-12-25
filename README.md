@@ -11,6 +11,8 @@ A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-prom
 - **Android 8 or later** · [Download the phone and tablet APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-android.apk). The badge configures [Obtainium](https://github.com/ImranR98/Obtainium) to track this APK for updates.
 - **Wear OS 3 or later** · [Download the optional watch APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-wear.apk) and install it on the paired watch. On the phone, open **More → Settings → Privacy → Share insights with watches**.
 
+In Obtainium, confirm the import, open **Sure** and tap **Install**. If the installer doesn’t appear after Android asks for permission, reopen Obtainium and tap **Install** again.
+
 Both APKs use `am.sure.insights` and can coexist with the Flutter app. [Release notes and checksums](https://github.com/we-promise/kotlin-sure/releases/latest) · [Verify a download](docs/Releasing.md#verify-a-download)
 
 <p>
