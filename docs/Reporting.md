@@ -14,7 +14,7 @@ SURE_SENTRY_DSN=
 
 The build reads these keys only with `./gradlew -PsureReporting=true :app:assembleDebug`. A missing value or invalid configuration keeps the affected service off. The PostHog project token must start with `phc_`. The host must be an HTTPS origin. A Sentry DSN needs HTTPS, a public key, a host and a numeric project ID. The build rejects deprecated DSN secrets. Never use a personal token, upload credential or private key. A configured APK contains the public ingestion values. Keep the APK private to your test group.
 
-Each configured service starts enabled. Use **Privacy** in setup or **More → Settings → Privacy** after connecting. The independent opt-outs persist under Keystore protection across app restarts and logout. Turning a service off stops new collection and closes its adapter. It cannot recall reports that already left the device. An unreadable preference prevents startup.
+Each configured service tries to start enabled. Use **Privacy** in setup or **More → Settings → Privacy** after connecting. The independent opt-outs persist under Keystore protection across app restarts and logout. Turning a service off stops new collection and closes its adapter. It cannot recall reports that already left the device. An unreadable preference prevents startup.
 
 ## Usage analytics
 
@@ -30,6 +30,8 @@ Account creation messages never enter reporting. The expired or unavailable prov
 There is no PostHog Android SDK, screen replay, automatic interaction capture, user identification or feature flag fetch. The manual connection report shown in the app contains more detail than the events above. Sharing it uses the Android chooser and requires a separate action.
 
 ## Crash reports and diagnostics
+
+**Known limitation** · The configured debug build cannot initialize Sentry on Android. The current JVM initializer rejects the Android runtime before sending an event. The switch stays off and Privacy shows a preference error. [Issue #7](https://github.com/we-promise/kotlin-sure/issues/7) tracks the fix. The filtering rules below describe the adapter and its offline tests.
 
 The JVM Sentry client has no Android view, network or interaction collectors. Its [event filter](https://docs.sentry.io/platforms/java/configuration/filtering/) builds new records from a closed vocabulary. Crashes keep up to 40 app stack locations, a generic exception type, app version, build, timestamp and event ID. Raw exception text, paths, variables, user, server, request, breadcrumb and thread fields are omitted. The app drops unrecognized messages. Like any direct network service, the receiving infrastructure can observe the network address and request metadata.
 

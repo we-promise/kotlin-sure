@@ -9,6 +9,21 @@ Screens below are from Android emulators using fictional records.
   <img alt="A single budget insight from the test feed on a round Wear OS display" src="images/insights-watch.png" width="28%">
 </p>
 
+## Signed release plan
+
+The 25 December audit compared the [signed phone and watch packages](https://github.com/we-promise/kotlin-sure/releases/tag/v2026.12.1) with the pinned Swift source. Both Android builds support self-hosting. Settings → Developer is intentionally limited to debug. A failed connection check still offers **Share details** in release.
+
+| Order | Work | Exit check |
+| --- | --- | --- |
+| Current alpha | Identify the native Android client [#10](https://github.com/we-promise/kotlin-sure/issues/10) | Both authentication modes send `kotlin_mobile`. Check upgrades and verify that an updated server counts Kotlin and Flutter separately. |
+| 1. Protect the release path | Test installed and upgraded APKs [#9](https://github.com/we-promise/kotlin-sure/issues/9) | Verify both setup entries, connection recovery and production settings using a signed package. Keep developer tools private. |
+| 2. Recover connections and data | Save direct ZIP responses [#1](https://github.com/we-promise/kotlin-sure/issues/1) and offer sign-in after an initial download fails [#5](https://github.com/we-promise/kotlin-sure/issues/5) | Compare saved bytes with a synthetic export and verify that failed sign-in never erases a working session. |
+| 3. Support larger households | Handle larger files [#2](https://github.com/we-promise/kotlin-sure/issues/2) and improve local Chat inputs [#4](https://github.com/we-promise/kotlin-sure/issues/4) | Confirm bounded memory on a large import and test reporting-month totals, categories and incomplete data offline. |
+| 4. Test native integrations | Coordinate push delivery [#3](https://github.com/we-promise/kotlin-sure/issues/3) and a possible local account source [#6](https://github.com/we-promise/kotlin-sure/issues/6) | Start the server and platform discussions early. Require device evidence and consent before enabling either feature. |
+| Separate privacy review | Repair debug diagnostics [#7](https://github.com/we-promise/kotlin-sure/issues/7) and decide signed usage reporting [#8](https://github.com/we-promise/kotlin-sure/issues/8) | Verify opt-outs and redaction against an isolated sink. Keep both services off in signed builds until reviewed. |
+
+The current server contract returns the export as a direct ZIP. Both clients expect a redirect. The Android reader also limits Sure text imports to 24 MiB, while Swift accepts up to 200 MiB before further checks. The [shared fixture comparison](Testing.md#local-checks) cannot establish that either workflow succeeds on a device.
+
 ## Product coverage
 
 | Surface | Android behavior | Remaining difference or verification |
@@ -48,7 +63,7 @@ The signed phone app offers both a self-hosted server and the public demo. A dem
 - **Billing** will follow Swift’s model with a free demo and a subscription for self-hosted connections. Until then, users can connect to their own servers without a purchase. There are no Play products or store listing.
 - **Wallet and local-only mode** remain unavailable. Swift’s standalone Wallet entry is held back too. Android has no FinanceKit account reader or publisher. A separate data source, consent and backend contract would need a product decision. There is no manually entered local ledger.
 - **Push** remains off. The [pinned push subscription contract](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml#L598) accepts iOS. The app does not fabricate a platform value or register an Android token.
-- **Telemetry** stays off in the default builds. [Debug reporting](Reporting.md) supports explicit usage events and filtered diagnostics. Live ingestion and distribution disclosures remain unverified.
+- **Telemetry** stays off in the default builds. [Configured debug reporting](Reporting.md) supports explicit usage events. Sentry initialization currently fails on Android. Live ingestion and distribution disclosures remain unverified.
 - **Localization and device coverage** are partial. The introduction, setup, error messages and Wear OS prompts include Spanish. The connected UI is primarily English. The test plan covers emulators and offline fixtures. Live SSO, hardware-backed passkeys, on-device generation and cross-device delivery remain separate checks.
 
 ## Changes after the Swift rebuild
