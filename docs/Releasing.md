@@ -53,6 +53,18 @@ Android displays the version string without the tag’s initial `v`. Its numeric
 
 Earlier tags `v2026.12` and `v2026.12.1` used monthly numbering. Use the release script at the matching tag when verifying those packages.
 
+## Check APK download counts
+
+Run `python3 scripts/downloads.py` for the public GitHub counters by release and device, including alphas. To compare dates, save a snapshot outside the checkout.
+
+```sh
+python3 scripts/downloads.py --csv > "$HOME/sure-apks-$(date -u +%Y%m%dT%H%M%SZ).csv"
+```
+
+The report reads [release metadata](https://docs.github.com/en/rest/releases/releases#list-releases) without downloading any files. It only counts `sure-android.apk` and `sure-wear.apk`. A blank CSV cell means the asset is absent. Subtract two snapshots for the same tag and asset to get the change in the cumulative count.
+
+Obtainium and direct GitHub downloads use the same GitHub asset. These counts include upgrades, repeats and verification downloads. GitHub provides no per-source breakdown or unique installation count. Servers that recognize `kotlin_mobile` can separately count daily activity per participating server installation, which can serve many devices.
+
 ## Signing and access
 
 The tag must match the Gradle version and point to a commit on the history of `main`. The first runner executes tests, release lint and R8 without signing access. A separate job signs and verifies the APKs with [Android Build Tools](https://developer.android.com/tools/apksigner). Only the publication job has repository contents write permission. It checks the hashes and creates the release on the existing tag. No personal access token is required in the workflow.
