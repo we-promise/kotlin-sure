@@ -26,8 +26,8 @@ class CallSpec(
     val contentType: String = "application/json",
     val limit: Long = 16L * 1024 * 1024,
 ) {
-    // The pinned X-Sure-Client enum has no native Kotlin category. Neither Swift nor Flutter is accurate.
-    val clientCategory get() = if (authorization != null) "other" else null
+    // Older Sure servers group new client categories under "other".
+    val clientCategory get() = if (authorization != null) "kotlin_mobile" else null
 }
 
 class Answer(

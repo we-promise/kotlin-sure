@@ -111,7 +111,7 @@ class TransferFilesTest {
         fake.reply(Answer(200, "{}".encodeToByteArray(), "application/octet-stream"))
         assertContentEquals("{}".encodeToByteArray(), api.download(id(4)))
         assertEquals("X-Api-Key", fake.calls[1].authorization?.first)
-        assertEquals("other", fake.calls[1].clientCategory)
+        assertEquals("kotlin_mobile", fake.calls[1].clientCategory)
         val file = fake.calls.last()
         assertEquals("files.example", file.url.host)
         assertNull(file.authorization)

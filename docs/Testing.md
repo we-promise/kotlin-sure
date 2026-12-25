@@ -11,7 +11,7 @@ Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the 
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-Core tests run without Android. The transport suite starts a loopback HTTPS server with an ephemeral certificate. Only its test client trusts that certificate. It checks request headers, cookie isolation, cancellation, body limits, redirects, gateway responses and single delivery of writes on a 503 with an immediate retry header.
+Core tests run without Android. The transport suite starts a loopback HTTPS server with an ephemeral certificate. Only its test client trusts that certificate. It checks that API-key and OAuth reads send `X-Sure-Client: kotlin_mobile` and that probes and login omit it. Other cases cover token refresh, file downloads, cookie isolation, cancellation, body limits, redirects, gateway responses and single delivery of writes on a 503 with an immediate retry header.
 
 The core fixtures cover typed contract decoding, complete page validation, redirects, redacted reports, credentials, token rotation, server changes, private downloads, date windows, classification and minor units, budgets, cash flow, bills, investments, chats, imports, exports and watch consent. Month tests cover the first three days, leap years and the year boundary. A phone test moves the date forward offline and checks every open list after reconnection.
 

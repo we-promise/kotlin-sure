@@ -90,7 +90,7 @@ class ConnectionBoundaryTest {
         fails(Problem.Malformed) { api.banks() }
         fake.reply(Answer(503, "<html>unavailable".encodeToByteArray(), "text/html"))
         fails(Problem.Server) { api.banks() }
-        assertTrue(fake.calls.all { it.clientCategory == "other" })
+        assertTrue(fake.calls.all { it.clientCategory == "kotlin_mobile" })
     }
 
     @Test fun redirectOnWriteNeverReplaysAndSameOriginGetStaysAuthenticated() = runTest {
@@ -103,6 +103,7 @@ class ConnectionBoundaryTest {
         assertTrue(api.banks().isEmpty())
         assertEquals("/elsewhere", fake.calls.last().url.encodedPath)
         assertEquals(fake.calls.first().authorization, fake.calls.last().authorization)
+        assertTrue(fake.calls.all { it.clientCategory == "kotlin_mobile" })
         assertEquals(4, fake.calls.size)
     }
 
@@ -122,7 +123,8 @@ class ConnectionBoundaryTest {
         fake.reply(Answer(200, byteArrayOf(42), "image/png"))
         assertContentEquals(byteArrayOf(42), api.transactions.logo(logo))
         assertTrue(fake.calls.takeLast(2).all { it.authorization?.second == "Bearer b" })
-        assertEquals(1, fake.calls.count { it.url.encodedPath.endsWith("/refresh") })
+        assertTrue(fake.calls.takeLast(2).all { it.clientCategory == "kotlin_mobile" })
+        assertNull(fake.calls.single { it.url.encodedPath.endsWith("/refresh") }.clientCategory)
     }
 
     @Test fun rejectedRefreshIsNotResubmittedByEachWaitingRead() = runTest {

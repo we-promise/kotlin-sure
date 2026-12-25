@@ -54,10 +54,21 @@ class HttpExchangeTest {
         assertEquals("/one%20house/api/v1/accounts?page=1&per_page=100", read.target)
         assertEquals("GET", read.method)
         assertEquals("fake-value", read.headers["X-Api-Key"])
-        assertEquals("other", read.headers["X-Sure-Client"])
+        assertEquals("kotlin_mobile", read.headers["X-Sure-Client"])
         assertEquals("no-store", read.headers["Cache-Control"])
         assertNull(read.headers["Cookie"])
         assertNull(read.headers["Authorization"])
+    }
+
+    @Test fun oauthIdentifiesTheNativeClientOnlyAfterLogin() = runBlocking {
+        peer.enqueue(MockResponse.Builder().body("""{"access_token":"sample","refresh_token":"refresh"}""").build())
+        peer.enqueue(MockResponse.Builder().body(fixture("accounts-empty")).build())
+        val connection = Connection(Memory(), BackendAccess { true }, "test", "test", today, { id(1) }, http)
+        connection.password(endpoint, "test@example.invalid", "sample")
+        assertNull(request().headers["X-Sure-Client"])
+        val read = request()
+        assertEquals("Bearer sample", read.headers["Authorization"])
+        assertEquals(listOf("kotlin_mobile"), read.headers.values("X-Sure-Client"))
     }
 
     @Test fun serverRetryHeaderCannotRepeatAWriteInsideTheHttpClient() = runBlocking {
