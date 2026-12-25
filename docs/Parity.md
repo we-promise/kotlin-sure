@@ -41,15 +41,15 @@ The [Android app code at 52eff4d](https://github.com/we-promise/kotlin-sure/comm
 
 The counts repeat the same phone suite on each target. After addressing keyboard timing in the test driver, the affected form cases also passed a focused rerun on API 26 and 30. Separate layout checks covered all five tabs at 170% text in landscape and 180% text on a wide dark display. Folding and unfolding preserved a partially entered server address including its port and base path.
 
-Locally signed test copies of both optimized release builds opened on emulators. The release phone kept the public demo available, disabled private-server entry and showed no credential fields after tapping that disabled row. The watch started with sharing off. The debug builds shared a signing identity. The release artifacts produced by Gradle remain unsigned. All device checks used disposable emulators and fictional records. See [Testing](Testing.md) for commands and the live provider and hardware checks still needed.
+Signed copies of both optimized release builds opened on emulators. The phone kept the public demo available, disabled private-server entry and showed no credential fields after tapping that disabled row. The watch started with sharing off. The [Android release workflow](Releasing.md) checks both packages against the same signing certificate. All device checks used disposable emulators and fictional records. See [Testing](Testing.md) for commands and the live provider and hardware checks still needed.
 
 ## Explicit gaps
 
-- **Billing** stays undecided. Self-hosted access is development-only. Release builds retain the free demo. There are no Play products, release signing credentials or store listing.
+- **Billing** stays undecided. Self-hosted access is development-only. The signed GitHub release retains the free demo. There are no Play products or store listing.
 - **Wallet and local-only mode** remain unavailable. Swift’s standalone Wallet entry is held back too. Android has no FinanceKit account reader or publisher. A separate data source, consent and backend contract would need a product decision. There is no manually entered local ledger.
 - **Push** remains off. The [pinned push subscription contract](https://github.com/we-promise/sure/blob/aef866856b85be1e7047756d18484c5f57b9edbd/docs/api/openapi.yaml#L598) accepts iOS. The app does not fabricate a platform value or register an Android token.
 - **Telemetry** stays off in the default builds. [Debug reporting](Reporting.md) supports explicit usage events and filtered diagnostics. Live ingestion and distribution disclosures remain unverified.
-- **Localization and release readiness** are partial. The introduction, setup, error messages and Wear OS prompts include Spanish. The connected UI is primarily English. The test plan covers emulators and offline fixtures. Live SSO, hardware-backed passkeys, on-device generation, cross-device delivery and a production release remain separate checks.
+- **Localization and device coverage** are partial. The introduction, setup, error messages and Wear OS prompts include Spanish. The connected UI is primarily English. The test plan covers emulators and offline fixtures. Live SSO, hardware-backed passkeys, on-device generation and cross-device delivery remain separate checks.
 
 ## Changes after the Swift rebuild
 

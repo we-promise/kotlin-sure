@@ -42,7 +42,7 @@ android {
         applicationId = "am.sure.insights"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = (rootProject.extra["sureVersionBase"] as Int) + 1
         versionName = providers.gradleProperty("sureVersionName").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

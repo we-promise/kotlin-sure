@@ -7,6 +7,15 @@ local.properties
 *.jks
 *.keystore
 *.p12
+*.pfx
+*.pk8
+*.key
+*.apk
+*.aab
+*.idsig
+keystore.properties
+key.properties
+__pycache__/
 *.pem
 .env
 .DS_Store

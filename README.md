@@ -2,15 +2,26 @@
 
 A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-promise/sure). Explore the public demo, or connect a development build directly to your own Sure server. Phones, tablets and foldables share the same app. A separate Wear OS app displays insights when you choose to share them.
 
+## Install
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22am.sure.insights%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fwe-promise%2Fkotlin-sure%22%2C%22author%22%3A%22we-promise%22%2C%22name%22%3A%22Sure%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Esure-android%5B.%5Dapk%24%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%7D"><img src="docs/images/obtainium.png" alt="Get it on Obtainium" width="192"></a>
+
+**The signed release connects to the public demo only.** Choose **Get started → Try the demo** and use fictional data. Everyone shares the demo.
+
+- **Android 8 or later** · [Download the phone and tablet APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-android.apk). The badge configures [Obtainium](https://github.com/ImranR98/Obtainium) to track this APK for updates.
+- **Wear OS 3 or later** · [Download the optional watch APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-wear.apk) and install it on the paired watch. On the phone, open **More → Settings → Privacy → Share insights with watches**.
+
+Both APKs use `am.sure.insights` and can coexist with the Flutter app. [Release notes and checksums](https://github.com/we-promise/kotlin-sure/releases/latest) · [Verify a download](docs/Releasing.md#verify-a-download)
+
 <p>
   <img alt="Home with net worth and a spending comparison" src="docs/images/home.png" width="31%">
   <img alt="Activity grouped by day and currency" src="docs/images/activity.png" width="31%">
   <img alt="Plan with the current budget and category limits" src="docs/images/plan.png" width="31%">
 </p>
 
-The screenshots use offline test data. This is a development build. [Feature comparison and known gaps](docs/Parity.md) tracks the initial [Swift app baseline](https://github.com/we-promise/swift-sure/tree/e4220205a29a83a8bd654c6b9fa85a14efd7219d). The server contract is pinned to [Sure v2026.12.8-alpha](https://github.com/we-promise/sure/tree/aef866856b85be1e7047756d18484c5f57b9edbd).
+The screenshots use offline test data. [Feature comparison and known gaps](docs/Parity.md) tracks the initial [Swift app baseline](https://github.com/we-promise/swift-sure/tree/e4220205a29a83a8bd654c6b9fa85a14efd7219d). The server contract is pinned to [Sure v2026.12.8-alpha](https://github.com/we-promise/sure/tree/aef866856b85be1e7047756d18484c5f57b9edbd).
 
-## Run it
+## Development
 
 Use JDK 21 and Android SDK Platform 36 with Build Tools 36.0.0. Open the project in Android Studio or set `ANDROID_HOME` to your SDK directory. The Gradle wrapper downloads the pinned Gradle distribution.
 
@@ -18,8 +29,6 @@ Use JDK 21 and Android SDK Platform 36 with Build Tools 36.0.0. Open the project
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
-
-The phone app requires Android 8.0 or later. Choose **Get started → Try the demo** for sample data. The public demo is shared. Keep personal information out of it.
 
 For a private instance, choose **My Sure server** in a debug build. Enter an HTTPS address including any port and base path. The app checks the server before offering sign-in. **More options** contains API key, passkey, account creation and any SSO providers the server offers.
 
@@ -41,7 +50,7 @@ To try the companion, run `./gradlew :wear:assembleDebug` and install `wear/buil
 ./gradlew :core:test :wearlink:test :app:testDebugUnitTest
 ./gradlew :app:lintDebug :app:lintRelease :wear:lintDebug :wear:lintRelease
 ./gradlew :app:assembleDebug :app:assembleRelease :wear:assembleDebug :wear:assembleRelease
-python3 scripts/test_compare_swift.py
+python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
 Run each instrumented suite against a matching English-language emulator. Use a disposable test profile. Android's connected test task installs and removes the debug packages. The phone and watch use the same package name.
@@ -63,4 +72,4 @@ This performs one read-only comparison against GitHub in a temporary clone. It v
 
 ## Repository
 
-[Architecture and privacy](docs/Architecture.md) · [Testing](docs/Testing.md) · [Parity](docs/Parity.md) · [Contributor guide](AGENTS.md) · [Notices](docs/Notices.md) · [License](LICENSE.md)
+[Architecture and privacy](docs/Architecture.md) · [Testing](docs/Testing.md) · [Releasing](docs/Releasing.md) · [Parity](docs/Parity.md) · [Contributor guide](AGENTS.md) · [Notices](docs/Notices.md) · [License](LICENSE.md)

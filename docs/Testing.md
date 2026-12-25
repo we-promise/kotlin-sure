@@ -8,7 +8,7 @@ Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0, platform tools and the 
 ./gradlew :core:test :wearlink:test :app:testDebugUnitTest
 ./gradlew :app:lintDebug :app:lintRelease :wear:lintDebug :wear:lintRelease
 ./gradlew :app:assembleDebug :app:assembleRelease :wear:assembleDebug :wear:assembleRelease
-python3 scripts/test_compare_swift.py
+python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
 Core tests run without Android. The transport suite starts a loopback HTTPS server with an ephemeral certificate. Only its test client trusts that certificate. It checks request headers, cookie isolation, cancellation, body limits, redirects, gateway responses and single delivery of writes on a 503 with an immediate retry header.
@@ -67,9 +67,15 @@ adb -s "$WATCH" install -r wear/build/outputs/apk/debug/wear-debug.apk
 
 The watch is optional. With a paired phone and watch using the same signing identity, check that sharing starts off. Enable it from Privacy on the phone, refresh Home, hide amounts, dismiss an insight and confirm the corresponding watch updates. Disable sharing or log out with the watch offline. After reconnecting, verify that the previous insights disappear. A Data Layer submission alone cannot prove delivery to a particular watch.
 
-## Before distribution
+## Release checks
+
+Gradle produces unsigned release builds. The [release workflow](Releasing.md) checks their identity, signs both APKs in a separate job and verifies the published files against the pinned certificate. The Python tests cover version codes, tag and manifest checks, the certificate pin and the Obtainium filter. Local tests need no signing material.
+
+- Check the downloaded APKs with the [verification commands](Releasing.md#verify-a-download) and install them on separate devices. Check that the README badge selects only `sure-android.apk` in Obtainium.
+- Verify the public demo is enabled, the private server row stays disabled, credential entry is unavailable and the watch starts with sharing off. Confirm the debug SSO callback is absent from the release manifest.
+
+## Live services and hardware
 
 - Use a test household on a supported HTTPS instance for end-to-end account creation, MFA, SSO, linking, browser passkeys, refresh and logout. Use fictional records to check writes and document-provider imports and exports. Keep production credentials out of tests.
 - Try device chat on supported hardware with the model available, unavailable and offline. Verify there is no switch to server chat. Check physical paired watches, TalkBack, keyboard navigation, device rotation, split-screen and foldables.
-- Verify release keeps the public demo enabled and prevents private credential entry unless a new billing decision has been implemented. Verify the development settings and custom SSO callback are absent from the release manifest.
-- Confirm the chosen application ID, version codes, signing setup, data disclosures and distribution policy. Release builds here are unsigned. No signing keys, store configurations, backend changes or Play releases are included.
+- Revisit data disclosures, access policy and store requirements before any future store submission.

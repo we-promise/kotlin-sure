@@ -14,6 +14,10 @@ This client follows the [Swift app’s product rules](https://github.com/we-prom
 
 `SureApplication` constructs Android dependencies. `MainActivity` passes them into `SureModel`. Compose renders state and submits intents. Network, decoding and disk work run off the UI thread. A separate navigation stack per tab keeps pushed screens in place. A wide window combines list and detail, and the navigation bar becomes a rail at larger widths. Very large text switches back to a single column. A short display, large text or a visible keyboard can switch the rail to labelled icons for TalkBack, with vertical scrolling if needed.
 
+## Distribution
+
+The phone and Wear OS APKs share the application ID `am.sure.insights` and a signing identity for Wear OS Data Layer communication. Debug builds add `.debug` and use a development key. The [release workflow](Releasing.md) signs the optimized APKs separately from Gradle and publishes them on GitHub Releases. The README configures Obtainium to select only the phone APK. There is no Play publishing step.
+
 ## Setup and authentication
 
 1. The public demonstration uses the published sample sign-in at `https://demo.sure.am`. The self-hosted path requires `BuildConfig.DEVELOPMENT_ACCESS`. Gradle sets it only for debug. Release builds have no self-hosted unlock. There is no billing SDK or hosted-login exception.
