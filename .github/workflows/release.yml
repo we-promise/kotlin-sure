@@ -59,7 +59,8 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_*.py'
           ./gradlew --no-daemon --max-workers=2 \
             :core:test :wearlink:test :app:testDebugUnitTest :app:testReleaseUnitTest \
-            :app:compileDebugAndroidTestKotlin :app:lintRelease :wear:lintRelease \
+            :app:compileDebugAndroidTestKotlin :wear:compileDebugAndroidTestKotlin \
+            :app:lintRelease :wear:lintRelease \
             :app:assembleRelease :wear:assembleRelease
       - name: Verify application IDs, device types, versions and alignment
         env:
@@ -106,7 +107,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-apks
-          path: build/signed/
+          path: |
+            build/signed/sure-android.apk
+            build/signed/sure-wear.zip
+            build/signed/SHA256SUMS
+            build/signed/notes.md
           if-no-files-found: error
           retention-days: 1
 
@@ -134,4 +139,4 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             "${options[@]}" --title "Sure for Android ${GITHUB_REF_NAME#v}" \
-            --notes-file notes.md sure-android.apk sure-wear.apk SHA256SUMS
+            --notes-file notes.md sure-android.apk sure-wear.zip SHA256SUMS

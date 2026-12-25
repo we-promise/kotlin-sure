@@ -11,6 +11,18 @@ def page(*releases):
 
 
 class DownloadTests(unittest.TestCase):
+    def test_counts_the_watch_archive_and_ignores_other_zips(self):
+        replacement = {
+            "tag_name": "v2026.12.25-alpha", "draft": False, "prerelease": True,
+            "assets": [
+                {"name": "sure-android.apk", "download_count": 3},
+                {"name": "sure-wear.zip", "download_count": 2},
+                {"name": "sources.zip", "download_count": 7},
+            ],
+        }
+        with patch.object(downloads, "urlopen", return_value=page(replacement)):
+            self.assertEqual(list(downloads.downloads()), [("v2026.12.25-alpha", "prerelease", 3, 2)])
+
     def test_only_published_apks_across_all_pages(self):
         draft = {"draft": True}
         alpha = {

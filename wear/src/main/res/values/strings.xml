@@ -1,5 +1,9 @@
 <resources>
-    <string name="app_name">Sure</string>
+    <string name="app_name">Sure for Wear OS</string>
+    <string name="watch_build">This is the watch app</string>
+    <string name="phone_recovery">Keep Sure installed to preserve your data. On this device, open sure-android.apk from this release and choose Update.</string>
+    <string name="get_phone_app">Download Sure for Android</string>
+    <string name="manual_download">On GitHub, open we-promise/kotlin-sure → Releases → v%1$s.</string>
     <string name="insights">Insights</string>
     <string name="none">No insights yet</string>
     <string name="enable">On your phone, open Sure and turn on Wear OS sharing in Settings › Privacy.</string>

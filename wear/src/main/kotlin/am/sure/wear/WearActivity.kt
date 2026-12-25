@@ -1,5 +1,6 @@
 package am.sure.wear
 
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,6 +10,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 class WearActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A sideload can bypass the manifest's watch requirement.
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            setContent { PhoneRecovery() }
+            return
+        }
         val source = WatchDataLayer(applicationContext)
         setContent { WatchApp(source) }
     }

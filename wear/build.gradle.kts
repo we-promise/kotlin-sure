@@ -11,7 +11,7 @@ android {
         applicationId = "am.sure.insights"
         minSdk = 30
         targetSdk = 36
-        versionCode = (rootProject.extra["sureVersionBase"] as Int) + 2
+        versionCode = (rootProject.extra["sureVersionBase"] as Int) + 1
         versionName = providers.gradleProperty("sureVersionName").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -23,7 +23,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

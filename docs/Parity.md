@@ -11,12 +11,12 @@ Screens below are from Android emulators using fictional records.
 
 ## Signed release plan
 
-The 25 December audit compared the [signed phone and watch packages](https://github.com/we-promise/kotlin-sure/releases/tag/v2026.12.1) with the pinned Swift source. Both Android builds support self-hosting. Settings → Developer is intentionally limited to debug. A failed connection check still offers **Share details** in release.
+The 25 December audit compared the signed phone and watch packages from [2026.12.1](https://github.com/we-promise/kotlin-sure/tree/01ff250db348ea04a72dfa58b0946d8b80175dd8) with the pinned Swift source. Both Android builds support self-hosting. Settings → Developer is intentionally limited to debug. A failed connection check still offers **Share details** in release.
 
 | Order | Work | Exit check |
 | --- | --- | --- |
 | Current alpha | Identify the native Android client [#10](https://github.com/we-promise/kotlin-sure/issues/10) | Both authentication modes send `kotlin_mobile`. Check upgrades and verify that an updated server counts Kotlin and Flutter separately. |
-| 1. Protect the release path | Test installed and upgraded APKs [#9](https://github.com/we-promise/kotlin-sure/issues/9) | Verify both setup entries, connection recovery and production settings using a signed package. Keep developer tools private. |
+| 1. Protect the release path | Test installed and upgraded APKs [#9](https://github.com/we-promise/kotlin-sure/issues/9) | Verify both setup entries, connection recovery and production settings using a signed package. [Check recovery](Testing.md#release-checks) after a watch APK replaces the phone app. Keep developer tools private. |
 | 2. Recover connections and data | Save direct ZIP responses [#1](https://github.com/we-promise/kotlin-sure/issues/1) and offer sign-in after an initial download fails [#5](https://github.com/we-promise/kotlin-sure/issues/5) | Compare saved bytes with a synthetic export and verify that failed sign-in never erases a working session. |
 | 3. Support larger households | Handle larger files [#2](https://github.com/we-promise/kotlin-sure/issues/2) and improve local Chat inputs [#4](https://github.com/we-promise/kotlin-sure/issues/4) | Confirm bounded memory on a large import and test reporting-month totals, categories and incomplete data offline. |
 | 4. Test native integrations | Coordinate push delivery [#3](https://github.com/we-promise/kotlin-sure/issues/3) and a possible local account source [#6](https://github.com/we-promise/kotlin-sure/issues/6) | Start the server and platform discussions early. Require device evidence and consent before enabling either feature. |

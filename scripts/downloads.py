@@ -8,9 +8,11 @@ import json
 import sys
 from urllib.request import Request, urlopen
 
-from release import APKS
+from release import APKS, ASSETS
 
 RELEASES = "https://api.github.com/repos/we-promise/kotlin-sure/releases"
+# Earlier releases published the watch APK directly.
+DOWNLOADS = {**APKS, **ASSETS}
 
 
 def downloads():
@@ -23,7 +25,8 @@ def downloads():
         for release in releases:
             if release["draft"]:
                 continue
-            counts = {APKS[a["name"]]: a["download_count"] for a in release["assets"] if a["name"] in APKS}
+            counts = {DOWNLOADS[a["name"]]: a["download_count"] for a in release["assets"]
+                      if a["name"] in DOWNLOADS}
             if counts:
                 yield (release["tag_name"], "prerelease" if release["prerelease"] else "stable",
                        counts.get("app"), counts.get("wear"))

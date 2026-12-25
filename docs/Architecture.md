@@ -16,7 +16,9 @@ This client follows the [Swift app’s product rules](https://github.com/we-prom
 
 ## Distribution
 
-The phone and Wear OS APKs share the application ID `am.sure.insights` and a signing identity for Wear OS Data Layer communication. Debug builds add `.debug` and use a development key. The [release workflow](Releasing.md) signs the optimized APKs separately from Gradle and publishes them on GitHub Releases. The README configures Obtainium to select only the phone APK. There is no Play publishing step.
+The phone and Wear OS APKs share the application ID `am.sure.insights` and a signing identity for Wear OS Data Layer communication. Debug builds add `.debug` and use a development key. The [release workflow](Releasing.md) signs the optimized APKs separately from Gradle. GitHub Releases exposes the phone APK directly and packages the watch APK in its own ZIP. The README configures Obtainium to select only the phone APK. There is no Play publishing step.
+
+Android can accept a sideloaded watch APK as an update to the phone app. The phone therefore has the higher version code in each new release. On devices without `FEATURE_WATCH`, the watch app opens [recovery instructions](Releasing.md#restore-the-phone-app) before creating a Data Layer client. A button opens the matching phone APK on GitHub in the browser only when tapped. The watch app never reads the phone’s private files.
 
 ## Setup and authentication
 

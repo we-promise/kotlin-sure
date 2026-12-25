@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from zipfile import BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 UNSIGNED = ROOT / "build/unsigned"
@@ -18,7 +19,11 @@ SIGNED = ROOT / "build/signed"
 PACKAGE = "am.sure.insights"
 # Public certificate digest. An accidental key replacement would break every update.
 CERT_SHA256 = "5f053d27c4e5056bb9f11e9a3bb4ed857cce2a162f9d6afa649818e9c22fed74"
-APKS = {"sure-android.apk": "app", "sure-wear.apk": "wear"}
+PHONE = "sure-android.apk"
+WATCH = "sure-wear.apk"
+WATCH_ZIP = "sure-wear.zip"
+APKS = {PHONE: "app", WATCH: "wear"}
+ASSETS = {PHONE: "app", WATCH_ZIP: "wear"}
 
 
 def version_base(version):
@@ -27,7 +32,12 @@ def version_base(version):
         raise ValueError("Expected YYYY.M.D or YYYY.M.D-alpha")
     year, month, day, suffix = match.groups()
     released = date(int(year), int(month), int(day))
-    return int(released.strftime("%Y%m%d")) * 10 + (0 if suffix == "-alpha" else 2)
+    return int(released.strftime("%Y%m%d")) * 10 + (2 if suffix == "-alpha" else 4)
+
+
+def version_code(version, module):
+    # The phone must repair a sideload of the companion from the same release.
+    return version_base(version) + {"wear": 1, "app": 2}[module]
 
 
 def release_version(tag):
@@ -50,7 +60,7 @@ def tool(name, *args, password=None):
 
 def check_manifest(badging, module, version):
     watch = module == "wear"
-    code = version_base(version) + (2 if watch else 1)
+    code = version_code(version, module)
     expected = f"package: name='{PACKAGE}' versionCode='{code}' versionName='{version}'"
     if not badging.startswith(expected) or "application-debuggable" in badging:
         raise ValueError(f"{module}: expected a non-debuggable {PACKAGE} {version} ({code})")
@@ -58,6 +68,8 @@ def check_manifest(badging, module, version):
         raise ValueError(f"{module}: unexpected minimum Android version")
     if ("uses-feature: name='android.hardware.type.watch'" in badging) != watch:
         raise ValueError(f"{module}: unexpected device type")
+    if watch and "application-label:'Sure for Wear OS'" not in badging.splitlines():
+        raise ValueError("The watch installer must identify Wear OS")
 
 
 def check_signer(report):
@@ -83,14 +95,27 @@ def stage(version):
         shutil.copyfile(source, UNSIGNED / filename)
 
 
+def package(signed, destination):
+    """Expose just the phone APK to installers that discover APKs by extension."""
+    destination.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(signed / PHONE, destination / PHONE)
+    with ZipFile(destination / WATCH_ZIP, "w") as archive:
+        archive.writestr(ZipInfo(WATCH), (signed / WATCH).read_bytes())
+
+
 def checked_sums(directory, version):
-    lines = []
-    for filename, module in APKS.items():
-        apk = directory / filename
-        inspect(apk, module, version)
-        check_signer(tool("apksigner", "verify", "--print-certs", apk))
-        lines.append(f"{hashlib.sha256(apk.read_bytes()).hexdigest()}  {filename}\n")
-    return "".join(lines)
+    with tempfile.TemporaryDirectory(prefix="sure-verify-") as tmp:
+        # Only read the single, expected APK. Never extract arbitrary archive paths.
+        watch = Path(tmp) / WATCH
+        with ZipFile(directory / WATCH_ZIP) as archive:
+            if archive.namelist() != [WATCH] or archive.getinfo(WATCH).file_size > 64 * 1024 * 1024:
+                raise ValueError(f"{WATCH_ZIP} must contain only {WATCH} (up to 64 MiB)")
+            watch.write_bytes(archive.read(WATCH))
+        for apk, module in ((directory / PHONE, "app"), (watch, "wear")):
+            inspect(apk, module, version)
+            check_signer(tool("apksigner", "verify", "--print-certs", apk))
+    return "".join(f"{hashlib.sha256((directory / name).read_bytes()).hexdigest()}  {name}\n"
+                   for name in ASSETS)
 
 
 def sign(version):
@@ -108,10 +133,12 @@ def sign(version):
                  "--v4-signing-enabled", "false", "--out", work / filename, UNSIGNED / filename,
                  password=password)
         store.unlink()
-        sums = checked_sums(work, version)
+        assets = work / "assets"
+        package(work, assets)
+        sums = checked_sums(assets, version)
         SIGNED.mkdir(parents=True, exist_ok=True)
-        for filename in APKS:
-            shutil.copyfile(work / filename, SIGNED / filename)
+        for filename in ASSETS:
+            shutil.copyfile(assets / filename, SIGNED / filename)
         (SIGNED / "SHA256SUMS").write_text(sums)
 
 
@@ -138,5 +165,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, BadZipFile, subprocess.CalledProcessError) as error:
         raise SystemExit(f"Release check failed: {error}") from None

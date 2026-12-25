@@ -4,16 +4,18 @@ A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-prom
 
 ## Install
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22am.sure.insights%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fwe-promise%2Fkotlin-sure%22%2C%22author%22%3A%22we-promise%22%2C%22name%22%3A%22Sure%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Esure-android%5B.%5Dapk%24%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%7D"><img src="docs/images/obtainium.png" alt="Get it on Obtainium" width="192"></a>
+**2026.12.25-alpha** is a signed prerelease. The Obtainium badge below enables prereleases and selects the phone APK.
 
-- **Android 8 or later** · [Download the phone and tablet APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-android.apk). The badge configures [Obtainium](https://github.com/ImranR98/Obtainium) to track this APK for updates.
-- **Wear OS 3 or later** · [Download the optional watch APK](https://github.com/we-promise/kotlin-sure/releases/latest/download/sure-wear.apk) and install it on the paired watch. On the phone, open **More → Settings → Privacy → Share insights with watches**.
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22am.sure.insights%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fwe-promise%2Fkotlin-sure%22%2C%22author%22%3A%22we-promise%22%2C%22name%22%3A%22Sure%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Esure-android%5B.%5Dapk%24%5C%22%2C%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22includeZips%5C%22%3Afalse%7D%22%7D"><img src="docs/images/obtainium.png" alt="Get the Android alpha on Obtainium" width="192"></a>
 
-In Obtainium, confirm the import, open **Sure** and tap **Install**. If the installer doesn’t appear after Android asks for permission, reopen Obtainium and tap **Install** again.
+- **Phone or tablet (Android 8+)** · Download [`sure-android.apk`](https://github.com/we-promise/kotlin-sure/releases/download/v2026.12.25-alpha/sure-android.apk) and open it to install or update Sure.
+- **Watch only (Wear OS 3+)** · Extract [`sure-wear.zip`](https://github.com/we-promise/kotlin-sure/releases/download/v2026.12.25-alpha/sure-wear.zip) and install `sure-wear.apk` on the paired watch. Enable **More → Settings → Privacy → Share insights with watches** on the phone.
 
-**Alpha builds** · <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22am.sure.insights%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fwe-promise%2Fkotlin-sure%22%2C%22author%22%3A%22we-promise%22%2C%22name%22%3A%22Sure%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Esure-android%5B.%5Dapk%24%5C%22%2C%5C%22includePrereleases%5C%22%3Atrue%7D%22%7D">Include prereleases in Obtainium</a> or choose a signed alpha from [all releases](https://github.com/we-promise/kotlin-sure/releases). If you already track Sure, turn on **Include prereleases** in its Obtainium settings. Keep the phone filter `^sure-android[.]apk$`. The badge and download links above follow stable releases.
+**Seeing “Couldn’t open insights” on a phone?** The watch app replaced your phone app. Keep Sure installed. Download the phone APK again and tap **Update**. The [replacement build](docs/Releasing.md#restore-the-phone-app) has a higher version code under the same alpha name.
 
-Both APKs use `am.sure.insights` and can coexist with the Flutter app. [Release notes and checksums](https://github.com/we-promise/kotlin-sure/releases/latest) · [Verify a download](docs/Releasing.md#verify-a-download) · [APK download counts](docs/Releasing.md#check-apk-download-counts)
+In [Obtainium](https://github.com/ImranR98/Obtainium), confirm the import, open **Sure** and tap **Install**. If the installer doesn’t appear after Android asks for permission, reopen Obtainium and tap **Install** again. If you already track Sure, enable **Include prereleases** to receive alphas, leave ZIP files disabled and keep the APK filter `^sure-android[.]apk$`.
+
+Both APKs use `am.sure.insights` and can coexist with the Flutter app. [Release notes and checksums](https://github.com/we-promise/kotlin-sure/releases/tag/v2026.12.25-alpha) · [Verify a download](docs/Releasing.md#verify-a-download) · [APK download counts](docs/Releasing.md#check-apk-download-counts)
 
 ## Connect to Sure
 

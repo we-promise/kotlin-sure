@@ -19,6 +19,13 @@ import java.io.File
 class WatchUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun phoneRecoveryExplainsTheInPlaceUpdate() {
+        ui.setContent { PhoneRecovery() }
+        ui.onNodeWithText("This is the watch app").assertIsDisplayed()
+        ui.onNodeWithText("sure-android.apk", substring = true).assertExists()
+        ui.onNodeWithText("Try again").assertDoesNotExist()
+    }
+
     @Test fun seesInsightsAndThenLogoutClearsTheScreen() {
         val record = WatchInsight("budget", "Food spending", "Groceries are under budget this month.", "medium")
         val snapshot = FeedCodec.decode(FeedCodec.encode("test", 1, 1_700_000_000_000, listOf(record)))!!
