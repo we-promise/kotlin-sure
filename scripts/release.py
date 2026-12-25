@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+from datetime import date
 import hashlib
 import os
 from pathlib import Path
@@ -21,11 +22,12 @@ APKS = {"sure-android.apk": "app", "sure-wear.apk": "wear"}
 
 
 def version_base(version):
-    match = re.fullmatch(r"(20[0-9]{2})\.([1-9]|1[0-2])(?:\.([1-9][0-9]?))?", version)
+    match = re.fullmatch(r"(20[0-9]{2})\.([1-9][0-9]?)\.([1-9][0-9]?)(-alpha)?", version)
     if not match:
-        raise ValueError("Expected YYYY.M or YYYY.M.patch")
-    year, month, patch = match.groups(default="0")
-    return int(year) * 100_000 + int(month) * 1_000 + int(patch) * 10
+        raise ValueError("Expected YYYY.M.D or YYYY.M.D-alpha")
+    year, month, day, suffix = match.groups()
+    released = date(int(year), int(month), int(day))
+    return int(released.strftime("%Y%m%d")) * 10 + (0 if suffix == "-alpha" else 2)
 
 
 def release_version(tag):

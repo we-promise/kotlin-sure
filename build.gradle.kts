@@ -1,3 +1,5 @@
+import java.time.LocalDate
+
 plugins {
     id("com.android.application") version "9.1.1" apply false
     kotlin("jvm") version "2.2.21" apply false
@@ -5,10 +7,11 @@ plugins {
     kotlin("plugin.serialization") version "2.2.21" apply false
 }
 
-// Both APKs share an application ID. Reserve the final digit for the device.
-// A monthly release has patch 00, followed by patches 1 through 99.
+// The last digit orders both devices and lets a stable build replace a same-day alpha.
 val sureVersion = providers.gradleProperty("sureVersionName").get()
-val calendarVersion = Regex("""(20[0-9]{2})\.([1-9]|1[0-2])(?:\.([1-9][0-9]?))?""")
-    .matchEntire(sureVersion) ?: error("Expected sureVersionName in YYYY.M or YYYY.M.patch format")
-val (year, month, patch) = calendarVersion.destructured
-extra["sureVersionBase"] = year.toInt() * 100_000 + month.toInt() * 1_000 + (patch.toIntOrNull() ?: 0) * 10
+val calendarVersion = Regex("""(20[0-9]{2})\.([1-9][0-9]?)\.([1-9][0-9]?)(-alpha)?""")
+    .matchEntire(sureVersion) ?: error("Expected sureVersionName in YYYY.M.D or YYYY.M.D-alpha format")
+val (year, month, day, suffix) = calendarVersion.destructured
+val releaseDate = LocalDate.of(year.toInt(), month.toInt(), day.toInt())
+val dateCode = releaseDate.year * 10_000 + releaseDate.monthValue * 100 + releaseDate.dayOfMonth
+extra["sureVersionBase"] = dateCode * 10 + if (suffix == "-alpha") 0 else 2

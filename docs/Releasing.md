@@ -26,12 +26,12 @@ Both checksums must pass. Compare each **certificate SHA-256 digest** to the fin
 With the matching source tag checked out, the following command also checks the package, version, device type and alignment. Substitute the downloaded version and directory.
 
 ```sh
-python3 scripts/release.py verify v2026.12 --directory /path/to/downloads
+python3 scripts/release.py verify v2026.12.25-alpha --directory /path/to/downloads
 ```
 
 ## Publish a version
 
-1. Use a version newer than the latest published release. Set `sureVersionName` in [gradle.properties](../gradle.properties) to `YYYY.M` for the first release of a month or `YYYY.M.patch` for patches 1 through 99. Omit leading zeroes on the month and patch. Add `docs/releases/v<version>.md` with the changes, limitations and install instructions.
+1. Use the UTC release date with unpadded month and day as in [Sure’s CalVer guide](https://github.com/we-promise/sure/blob/main/docs/releases/versioning.md#version-names). Set `sureVersionName` in [gradle.properties](../gradle.properties) to `YYYY.M.D-alpha` for a prerelease or `YYYY.M.D` for a stable build. Android supports one of each per date, in that order. Check that both codes exceed the last published ones, including prereleases. Add `docs/releases/v<version>.md` with the changes, limitations and install instructions.
 2. Run the [release checks](Testing.md#release-checks) and merge the changes into `main`. Changes to the version, notes, release workflow or release scripts on `main` test, lint and build both unsigned APKs without signing or publishing. You can also start this check under **Actions → Android release → Run workflow**.
 3. From a clean, up-to-date checkout of `main`, review the commit and push the matching tag. Pushing the tag authorizes publication.
 
@@ -41,9 +41,17 @@ git tag -a "$tag" -m "Sure for Android ${tag#v}"
 git push origin "refs/tags/$tag"
 ```
 
-4. Check the [workflow run](https://github.com/we-promise/kotlin-sure/actions/workflows/release.yml), download the published assets and verify them. Retry a failed job only with the same reviewed inputs. Correct a published release with a new patch and tag. Never replace published APKs.
+4. Check the [workflow run](https://github.com/we-promise/kotlin-sure/actions/workflows/release.yml), download the published assets and verify them. Check that an alpha has GitHub’s prerelease flag and that the stable download still points to the previous stable release. Retry a failed job only with the same reviewed inputs. Correct a published release with a newer version and tag. Never replace published APKs.
 
-The version code is `year × 100000 + month × 1000 + patch × 10 + device`. An omitted patch counts as zero. Device 1 is the phone and tablet, and 2 is Wear OS. For example, `v2026.12` produces `202612001` and `202612002`. The same tag always gives the same codes.
+Android displays the version string without the tag’s initial `v`. Its numeric version code is the eight-digit date `YYYYMMDD` followed by one digit identifying the channel and device.
+
+| Example tag | Phone and tablet | Wear OS |
+| --- | ---: | ---: |
+| `v2026.12.25-alpha` | 202612251 | 202612252 |
+| `v2026.12.25` | 202612253 | 202612254 |
+| `v2026.12.26-alpha` | 202612261 | 202612262 |
+
+Earlier tags `v2026.12` and `v2026.12.1` used monthly numbering. Use the release script at the matching tag when verifying those packages.
 
 ## Signing and access
 
@@ -60,4 +68,4 @@ Keep recoverable, encrypted backups of the original key and its password separat
 
 ## Obtainium
 
-The [README badge](../README.md#install) imports the GitHub source `https://github.com/we-promise/kotlin-sure` with prereleases disabled and an APK filter of `^sure-android[.]apk$`. Use these settings to add the app manually in Obtainium. Both APKs share an ID, so the exact file filter matters. Keep the filenames stable across releases. Install the watch APK separately.
+The [README badge](../README.md#install) imports the GitHub source `https://github.com/we-promise/kotlin-sure` with prereleases disabled and an APK filter of `^sure-android[.]apk$`. The alpha link uses the same filter with **Include prereleases** enabled. Existing users can toggle that setting on their Sure entry. Both APKs share an ID, so the exact file filter matters. Keep the filenames stable across releases. Install the watch APK separately.

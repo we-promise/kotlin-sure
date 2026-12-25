@@ -11,6 +11,8 @@ A native Kotlin and Jetpack Compose client for [Sure](https://github.com/we-prom
 
 In Obtainium, confirm the import, open **Sure** and tap **Install**. If the installer doesn’t appear after Android asks for permission, reopen Obtainium and tap **Install** again.
 
+**Alpha builds** · <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22am.sure.insights%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fwe-promise%2Fkotlin-sure%22%2C%22author%22%3A%22we-promise%22%2C%22name%22%3A%22Sure%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Esure-android%5B.%5Dapk%24%5C%22%2C%5C%22includePrereleases%5C%22%3Atrue%7D%22%7D">Include prereleases in Obtainium</a> or choose a signed alpha from [all releases](https://github.com/we-promise/kotlin-sure/releases). If you already track Sure, turn on **Include prereleases** in its Obtainium settings. Keep the phone filter `^sure-android[.]apk$`. The badge and download links above follow stable releases.
+
 Both APKs use `am.sure.insights` and can coexist with the Flutter app. [Release notes and checksums](https://github.com/we-promise/kotlin-sure/releases/latest) · [Verify a download](docs/Releasing.md#verify-a-download)
 
 ## Connect to Sure
